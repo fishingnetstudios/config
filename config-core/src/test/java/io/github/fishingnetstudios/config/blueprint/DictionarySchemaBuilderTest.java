@@ -66,15 +66,15 @@ public class DictionarySchemaBuilderTest {
   public void testBuildFoodSchema() {
     var ingredient =
         DictionarySchema.create()
-            .addProperty("name", (p) -> p.withType(String.class))
-            .addProperty("quantity", (p) -> p.withType(int.class))
+            .addProperty("name", p -> p.withType(String.class))
+            .addProperty("quantity", p -> p.withType(int.class))
             .build();
 
     var root =
         DictionarySchema.create()
-            .addProperty("name", (p) -> p.withType(String.class))
-            .addProperty("ingredients", (p) -> p.isDictionary(ingredient))
-            .addProperty("instructions", (p) -> p.withType(String[].class))
+            .addProperty("name", p -> p.withType(String.class))
+            .addProperty("ingredients", p -> p.isDictionary(ingredient))
+            .addProperty("instructions", p -> p.withType(String[].class))
             .build();
 
     assertEquals(Set.of("name", "quantity"), ingredient.propertyNames());

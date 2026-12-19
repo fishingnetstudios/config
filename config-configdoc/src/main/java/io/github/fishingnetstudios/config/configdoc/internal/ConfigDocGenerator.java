@@ -103,13 +103,12 @@ public class ConfigDocGenerator {
     }
     String schemaIndex =
         schemaEntities.stream()
-            .map(
-                schem ->
-                    "{\"name\":\""
-                        + schem.getName()
-                        + "\",\"path\":\""
-                        + schem.getPageFileName()
-                        + "\"}")
+            .map(schem ->
+                "{\"name\":\""
+                    + schem.getName()
+                    + "\",\"path\":\""
+                    + schem.getPageFileName()
+                    + "\"}")
             .collect(Collectors.joining(","));
     return resourceLoader
         .get("search.js")

@@ -29,9 +29,9 @@ public class ValidationRegistry {
   // Default validator
   public static final ValidationRegistry DEFAULT =
       ValidationRegistry.create()
-          .add(Set.of("not-null", "notNull", "non-null", "nonNull"), (s) -> NOT_NULL)
-          .add(Set.of("not-empty", "notEmpty", "non-empty", "nonEmpty"), (s) -> NOT_EMPTY)
-          .add(Set.of("not-blank", "notBlank", "non-blank", "nonBlank"), (s) -> NOT_BLANK)
+          .add(Set.of("not-null", "notNull", "non-null", "nonNull"), s -> NOT_NULL)
+          .add(Set.of("not-empty", "notEmpty", "non-empty", "nonEmpty"), s -> NOT_EMPTY)
+          .add(Set.of("not-blank", "notBlank", "non-blank", "nonBlank"), s -> NOT_BLANK)
           .add(Set.of("range"), RangeValidation::new)
           .add(Set.of("size"), SizeValidation::new)
           .build();

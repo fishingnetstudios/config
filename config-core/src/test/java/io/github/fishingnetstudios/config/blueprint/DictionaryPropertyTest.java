@@ -118,13 +118,12 @@ public class DictionaryPropertyTest {
         Dictionary[].class, SchemalessDictionary[].class, ConstrainedDictionary[].class
       })
   public void testSchemaWithValidType(Class<?> type) {
-    assertDoesNotThrow(
-        () ->
-            DictionaryProperty.create()
-                .withNames("foo")
-                .withType(type)
-                .withSchema(new DictionarySchema(List.of(), Map.of(), null))
-                .build());
+    assertDoesNotThrow(() ->
+        DictionaryProperty.create()
+            .withNames("foo")
+            .withType(type)
+            .withSchema(new DictionarySchema(List.of(), Map.of(), null))
+            .build());
   }
 
   @Test

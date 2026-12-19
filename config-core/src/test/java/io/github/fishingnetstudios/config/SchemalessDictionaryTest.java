@@ -138,52 +138,52 @@ public class SchemalessDictionaryTest {
     assertTrue(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("1", (p) -> p.withType(String.class))
-                .addProperty("2", (p) -> p.withType(Boolean.class))
-                .addProperty("3", (p) -> p.withType(Float.class))
-                .addProperty("4", (p) -> p.withType(String[].class))
-                .addProperty("5", (p) -> p.withType(Dictionary.class))
+                .addProperty("1", p -> p.withType(String.class))
+                .addProperty("2", p -> p.withType(Boolean.class))
+                .addProperty("3", p -> p.withType(Float.class))
+                .addProperty("4", p -> p.withType(String[].class))
+                .addProperty("5", p -> p.withType(Dictionary.class))
                 .build()));
     assertTrue(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("2", (p) -> p.withType(boolean.class))
-                .addProperty("4", (p) -> p.withType(String[].class))
+                .addProperty("2", p -> p.withType(boolean.class))
+                .addProperty("4", p -> p.withType(String[].class))
                 .build()));
     assertTrue(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("1", (p) -> p.withType(String.class))
-                .addProperty("2", (p) -> p.withType(Boolean.class))
-                .addProperty("3", (p) -> p.withType(Float.class))
-                .addProperty("5", (p) -> p.withType(Dictionary.class))
+                .addProperty("1", p -> p.withType(String.class))
+                .addProperty("2", p -> p.withType(Boolean.class))
+                .addProperty("3", p -> p.withType(Float.class))
+                .addProperty("5", p -> p.withType(Dictionary.class))
                 .build()));
     assertFalse(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("1", (p) -> p.withType(String.class))
-                .addProperty("2", (p) -> p.withType(Boolean.class))
-                .addProperty("3", (p) -> p.withType(Float.class))
-                .addProperty("4", (p) -> p.withType(String[].class))
-                .addProperty("5", (p) -> p.withType(ConstrainedDictionary.class))
+                .addProperty("1", p -> p.withType(String.class))
+                .addProperty("2", p -> p.withType(Boolean.class))
+                .addProperty("3", p -> p.withType(Float.class))
+                .addProperty("4", p -> p.withType(String[].class))
+                .addProperty("5", p -> p.withType(ConstrainedDictionary.class))
                 .build()));
     assertTrue(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("1", (p) -> p.withType(String.class))
-                .addProperty("2", (p) -> p.withType(Boolean.class))
-                .addProperty("3", (p) -> p.withType(Float.class))
-                .addProperty("4", (p) -> p.withType(String[].class))
-                .addProperty("5", (p) -> p.withType(SchemalessDictionary.class))
+                .addProperty("1", p -> p.withType(String.class))
+                .addProperty("2", p -> p.withType(Boolean.class))
+                .addProperty("3", p -> p.withType(Float.class))
+                .addProperty("4", p -> p.withType(String[].class))
+                .addProperty("5", p -> p.withType(SchemalessDictionary.class))
                 .build()));
     assertFalse(
         dict.isCompatibleWith(
             DictionarySchema.create()
-                .addProperty("1", (p) -> p.withType(String.class))
-                .addProperty("2", (p) -> p.withType(Boolean.class))
-                .addProperty("3", (p) -> p.withType(Double.class))
-                .addProperty("4", (p) -> p.withType(String[].class))
-                .addProperty("5", (p) -> p.withType(Dictionary.class))
+                .addProperty("1", p -> p.withType(String.class))
+                .addProperty("2", p -> p.withType(Boolean.class))
+                .addProperty("3", p -> p.withType(Double.class))
+                .addProperty("4", p -> p.withType(String[].class))
+                .addProperty("5", p -> p.withType(Dictionary.class))
                 .build()));
   }
 

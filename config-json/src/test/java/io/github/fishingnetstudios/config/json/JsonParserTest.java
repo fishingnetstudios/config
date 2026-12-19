@@ -47,7 +47,14 @@ public class JsonParserTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "+1", "+123456789", "+0.0000001", "+.0000001", ".0000001", "-.0000001", "0000", "0000.0000"
+        "+1",
+        "+123456789",
+        "+0.0000001",
+        "+.0000001",
+        ".0000001",
+        "-.0000001",
+        "0000",
+        "0000.0000"
       })
   void rejectInvalidNumbers(String input) {
     assertThrows(IOException.class, () -> parse(input));

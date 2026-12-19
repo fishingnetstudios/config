@@ -69,12 +69,11 @@ public class CacheableAdapterProviderTest {
     AtomicBoolean success = new AtomicBoolean(true);
 
     for (int i = 0; i < 3; i++) {
-      executorService.submit(
-          () -> {
-            if (provider.getTypeAdapter(DummyB.class) == null) success.set(false);
-            if (provider.getTypeAdapter(ArrayList.class) != null) success.set(false);
-            count.countDown();
-          });
+      executorService.submit(() -> {
+        if (provider.getTypeAdapter(DummyB.class) == null) success.set(false);
+        if (provider.getTypeAdapter(ArrayList.class) != null) success.set(false);
+        count.countDown();
+      });
     }
 
     count.await();

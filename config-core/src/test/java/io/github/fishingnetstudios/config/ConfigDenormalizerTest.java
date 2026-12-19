@@ -196,13 +196,12 @@ public class ConfigDenormalizerTest {
             Dictionary.of(Map.of("id", "fo")),
             Dictionary.of(Map.of("id", "foo"))
           });
-      assertDoesNotThrow(
-          () ->
-              ConfigFactory.create()
-                  .enableDenormalizerSetting(SettingFlag.Denormalizer.DISABLE_VALIDATION)
-                  .build()
-                  .getDenormalizer()
-                  .denormalizeToInstance(dict, Transaction.class, new Transaction()));
+      assertDoesNotThrow(() ->
+          ConfigFactory.create()
+              .enableDenormalizerSetting(SettingFlag.Denormalizer.DISABLE_VALIDATION)
+              .build()
+              .getDenormalizer()
+              .denormalizeToInstance(dict, Transaction.class, new Transaction()));
     }
   }
 

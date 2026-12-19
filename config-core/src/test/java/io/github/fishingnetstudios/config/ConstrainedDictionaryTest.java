@@ -143,52 +143,52 @@ public class ConstrainedDictionaryTest {
       assertTrue(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("1", (p) -> p.withType(String.class))
-                  .addProperty("2", (p) -> p.withType(Boolean.class))
-                  .addProperty("3", (p) -> p.withType(Float.class))
-                  .addProperty("4", (p) -> p.withType(String[].class))
-                  .addProperty("5", (p) -> p.withType(Dictionary.class))
+                  .addProperty("1", p -> p.withType(String.class))
+                  .addProperty("2", p -> p.withType(Boolean.class))
+                  .addProperty("3", p -> p.withType(Float.class))
+                  .addProperty("4", p -> p.withType(String[].class))
+                  .addProperty("5", p -> p.withType(Dictionary.class))
                   .build()));
       assertTrue(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("2", (p) -> p.withType(boolean.class))
-                  .addProperty("4", (p) -> p.withType(String[].class))
+                  .addProperty("2", p -> p.withType(boolean.class))
+                  .addProperty("4", p -> p.withType(String[].class))
                   .build()));
       assertTrue(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("1", (p) -> p.withType(String.class))
-                  .addProperty("2", (p) -> p.withType(Boolean.class))
-                  .addProperty("3", (p) -> p.withType(Float.class))
-                  .addProperty("5", (p) -> p.withType(Dictionary.class))
+                  .addProperty("1", p -> p.withType(String.class))
+                  .addProperty("2", p -> p.withType(Boolean.class))
+                  .addProperty("3", p -> p.withType(Float.class))
+                  .addProperty("5", p -> p.withType(Dictionary.class))
                   .build()));
       assertFalse(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("1", (p) -> p.withType(String.class))
-                  .addProperty("2", (p) -> p.withType(Boolean.class))
-                  .addProperty("3", (p) -> p.withType(Float.class))
-                  .addProperty("4", (p) -> p.withType(String[].class))
-                  .addProperty("5", (p) -> p.withType(SchemalessDictionary.class))
+                  .addProperty("1", p -> p.withType(String.class))
+                  .addProperty("2", p -> p.withType(Boolean.class))
+                  .addProperty("3", p -> p.withType(Float.class))
+                  .addProperty("4", p -> p.withType(String[].class))
+                  .addProperty("5", p -> p.withType(SchemalessDictionary.class))
                   .build()));
       assertTrue(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("1", (p) -> p.withType(String.class))
-                  .addProperty("2", (p) -> p.withType(Boolean.class))
-                  .addProperty("3", (p) -> p.withType(Float.class))
-                  .addProperty("4", (p) -> p.withType(String[].class))
-                  .addProperty("5", (p) -> p.withType(ConstrainedDictionary.class))
+                  .addProperty("1", p -> p.withType(String.class))
+                  .addProperty("2", p -> p.withType(Boolean.class))
+                  .addProperty("3", p -> p.withType(Float.class))
+                  .addProperty("4", p -> p.withType(String[].class))
+                  .addProperty("5", p -> p.withType(ConstrainedDictionary.class))
                   .build()));
       assertFalse(
           dict.isCompatibleWith(
               DictionarySchema.create()
-                  .addProperty("1", (p) -> p.withType(String.class))
-                  .addProperty("2", (p) -> p.withType(Boolean.class))
-                  .addProperty("3", (p) -> p.withType(Double.class))
-                  .addProperty("4", (p) -> p.withType(String[].class))
-                  .addProperty("5", (p) -> p.withType(Dictionary.class))
+                  .addProperty("1", p -> p.withType(String.class))
+                  .addProperty("2", p -> p.withType(Boolean.class))
+                  .addProperty("3", p -> p.withType(Double.class))
+                  .addProperty("4", p -> p.withType(String[].class))
+                  .addProperty("5", p -> p.withType(Dictionary.class))
                   .build()));
     }
 
@@ -235,31 +235,29 @@ public class ConstrainedDictionaryTest {
   class Schema {
     @Test
     public void testPut() {
-      assertDoesNotThrow(
-          () -> {
-            Dictionary dict = new ConstrainedDictionary(characterSchema);
-            dict.put("name", "Bob");
-            dict.put("level", 3);
-            dict.put("health", 100.0);
-            dict.put(
-                "inventory",
-                new Dictionary[] {
-                  Dictionary.of(Map.of("item", "sword", "amount", 10)),
-                  Dictionary.of(Map.of("item", "shield", "amount", 5))
-                });
-          });
-      assertDoesNotThrow(
-          () -> {
-            Dictionary dict = new ConstrainedDictionary(characterSchema);
-            dict.put("name", "Bob");
-            dict.put("level", 3);
-            dict.put(
-                "inventory",
-                new Dictionary[] {
-                  Dictionary.of(Map.of("item", "sword", "amount", 10)),
-                  Dictionary.of(Map.of("item", "shield", "amount", 5))
-                });
-          });
+      assertDoesNotThrow(() -> {
+        Dictionary dict = new ConstrainedDictionary(characterSchema);
+        dict.put("name", "Bob");
+        dict.put("level", 3);
+        dict.put("health", 100.0);
+        dict.put(
+            "inventory",
+            new Dictionary[] {
+              Dictionary.of(Map.of("item", "sword", "amount", 10)),
+              Dictionary.of(Map.of("item", "shield", "amount", 5))
+            });
+      });
+      assertDoesNotThrow(() -> {
+        Dictionary dict = new ConstrainedDictionary(characterSchema);
+        dict.put("name", "Bob");
+        dict.put("level", 3);
+        dict.put(
+            "inventory",
+            new Dictionary[] {
+              Dictionary.of(Map.of("item", "sword", "amount", 10)),
+              Dictionary.of(Map.of("item", "shield", "amount", 5))
+            });
+      });
       assertThrows(
           IllegalArgumentException.class,
           () -> {
