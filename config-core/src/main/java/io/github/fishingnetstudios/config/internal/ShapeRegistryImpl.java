@@ -9,7 +9,10 @@ import io.github.fishingnetstudios.config.error.ShapeLinkingAmbiguityException;
 import io.github.fishingnetstudios.config.error.ShapeResolutionException;
 import io.github.fishingnetstudios.config.meta.Shape;
 import io.github.fishingnetstudios.config.type.ComplexTypes;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -17,8 +20,9 @@ import org.jetbrains.annotations.Nullable;
 
 @ApiStatus.Internal
 public class ShapeRegistryImpl implements ShapeRegistry {
-  private final Map<ClassProperty, ShapeCollection> discriminatorPropertyShapes = new HashMap<>();
+  private final Map<Field, Map<String, Class<?>>> shapes = new HashMap<>();
   private final ConfigFactory factory;
+  private ClassValue<Discriminator[]> lookups = newLookups();
 
   public ShapeRegistryImpl(@NotNull ConfigFactory factory) {
     this.factory = factory;
@@ -26,103 +30,105 @@ public class ShapeRegistryImpl implements ShapeRegistry {
 
   @Override
   public void register(@NotNull Class<?> clazz) {
-    Shape[] shapes = clazz.getAnnotationsByType(Shape.class);
-    Map<String, String> shapeLookup = new HashMap<>();
-    for (Shape shape : shapes) {
-      shapeLookup.put(shape.discriminator(), shape.value());
+    Shape[] annotations = clazz.getAnnotationsByType(Shape.class);
+    if (annotations.length == 0) return;
+
+    Class<?> parent = clazz.getSuperclass();
+    if (parent == null || parent == Object.class || !ComplexTypes.isNormalClassOrAbstract(parent)) {
+      return;
     }
 
-    /*
-      SHAPE - DISCRIMINATOR LINKING ALGORITHM:
-      - Type T is permitted to have discriminator X whose corresponding field either belongs to T or the lowest ancestor
-      of T having X (In other words, going down from the ancestor to T, there exists only one discriminator X)
-      - Type T is permitted to have multiple discriminators
-      - Shape S belongs to type T if T is the lowest ancestor of S having discriminator X (In other words, going down from
-      T to S, there exists only one discriminator X)
-      - Type T is permitted to have multiple shapes
-      - Shape S can belong to type T1 and T2 (either they are siblings or child-parent) if T1 and T2 share the same
-      discriminator name (X) but different corresponding properties (X1, X2)
-    */
-
-    Class<?> node = clazz.getSuperclass();
-    while (node != Object.class
-        && ComplexTypes.isNormalClassOrAbstract(node)
-        && !shapeLookup.isEmpty()) {
-      ClassSchema schema = factory.getSchema(node);
-
-      for (String fieldName : shapeLookup.keySet()) {
-        if (!schema.effectiveDiscriminatorNames().contains(fieldName)) continue;
-
-        ClassProperty discriminatorProperty = schema.declaredPropertyByField(fieldName);
-        if (discriminatorProperty == null) continue;
-
-        String discriminatorVal = shapeLookup.get(fieldName);
-        if (discriminatorVal == null) continue;
-
-        // When we link shape S to property P for node N, P might not belong to N but to one of its
-        // ancestors. If we continue, property P might appear again; doing so, does not cause
-        // duplication
-        // Once we go past the node having P, we must continue since it is possible to have another
-        // property Q with the same discriminator name as P
-
-        discriminatorPropertyShapes
-            .computeIfAbsent(discriminatorProperty, k -> new ShapeCollection())
-            .discriminatorValueToSubtype
-            .compute(
-                discriminatorVal,
-                (k, v) -> {
-                  // If there is no shape linked yet, or the existing shape is a supertype of the
-                  // new shape
-                  if (v == null || v.isAssignableFrom(clazz)) return clazz;
-                  if (clazz.isAssignableFrom(v)) return v;
-                  throw new ShapeLinkingAmbiguityException(
-                      "Ambiguous shape linking: "
-                          + v.getName()
-                          + " [existing] and "
-                          + clazz.getName()
-                          + " [new] ---> "
-                          + fieldName
-                          + " [discriminator] from "
-                          + discriminatorProperty.field().getDeclaringClass().getName());
-                });
+    Map<String, String> values;
+    if (annotations.length == 1) {
+      values = Map.of(annotations[0].discriminator(), annotations[0].value());
+    } else {
+      values = new HashMap<>();
+      for (Shape shape : annotations) {
+        values.put(shape.discriminator(), shape.value());
       }
-
-      node = node.getSuperclass();
     }
+
+    // Distinct ancestors may each declare a discriminator with the same field name.
+    for (ClassSchema schema = factory.getSchema(parent); schema != null; schema = schema.parent()) {
+      for (Map.Entry<String, String> entry : values.entrySet()) {
+        ClassProperty property = schema.declaredPropertyByField(entry.getKey());
+        if (property == null || !schema.effectiveDiscriminatorNames().contains(entry.getKey())) {
+          continue;
+        }
+        link(property.field(), entry.getValue(), clazz);
+      }
+    }
+  }
+
+  private void link(Field field, String value, Class<?> clazz) {
+    Map<String, Class<?>> subtypes = shapes.get(field);
+    if (subtypes == null) {
+      subtypes = new HashMap<>();
+      shapes.put(field, subtypes);
+      // A new field can change lookup order for any subclass. Existing maps are shared.
+      lookups = newLookups();
+    }
+
+    Class<?> existing = subtypes.putIfAbsent(value, clazz);
+    if (existing == null || existing == clazz) return;
+    if (existing.isAssignableFrom(clazz)) {
+      subtypes.put(value, clazz);
+    } else if (!clazz.isAssignableFrom(existing)) {
+      throw new ShapeLinkingAmbiguityException(
+          "Ambiguous shape linking: "
+              + existing.getName()
+              + " [existing] and "
+              + clazz.getName()
+              + " [new] ---> "
+              + field.getName()
+              + " [discriminator] from "
+              + field.getDeclaringClass().getName());
+    }
+  }
+
+  private ClassValue<Discriminator[]> newLookups() {
+    return new ClassValue<>() {
+      @Override
+      protected Discriminator[] computeValue(Class<?> type) {
+        List<Discriminator> linked = new ArrayList<>();
+        for (ClassProperty property : factory.getSchema(type).effectiveDiscriminators()) {
+          Field field = property.field();
+          Map<String, Class<?>> subtypes = shapes.get(field);
+          if (subtypes != null) linked.add(new Discriminator(field, subtypes));
+        }
+        return linked.toArray(new Discriminator[0]);
+      }
+    };
   }
 
   @Override
   public @Nullable Class<?> solve(@NotNull Context ctx, @NotNull Object base) {
     Class<?> baseClass = base.getClass();
-    ClassSchema classSchema = factory.getSchema(baseClass);
-
-    // the following iteration is expected to be deterministic
-    for (ClassProperty discriminator : classSchema.effectiveDiscriminators()) {
-      ShapeCollection collection = discriminatorPropertyShapes.get(discriminator);
-      if (collection == null) continue;
-
-      Object val;
+    for (Discriminator discriminator : lookups.get(baseClass)) {
+      Object value;
       try {
-        val = discriminator.field().get(base);
+        value = discriminator.field.get(base);
       } catch (IllegalAccessException e) {
         throw new ShapeResolutionException(
             ctx, "Cannot solve shape for type " + baseClass.getName(), e);
       }
-      String valStr = (String) factory.getDenormalizer().denormalize(ctx, val, String.class);
-      Class<?> clazz = collection.discriminatorValueToSubtype.get(valStr);
-
-      // An edge case is that: P is a subtype of GP; P is the shape of GP for discriminator D
-      // declared in GP.
-      // As such, D is inherited into P, and solving base=P for D will return P --> invalid
-      if (clazz != null && baseClass != clazz && baseClass.isAssignableFrom(clazz)) {
-        return clazz; // return the first shape
+      String key = (String) factory.getDenormalizer().denormalize(ctx, value, String.class);
+      Class<?> subtype = discriminator.subtypes.get(key);
+      // An inherited discriminator can resolve to the base itself or a sibling.
+      if (subtype != null && subtype != baseClass && baseClass.isAssignableFrom(subtype)) {
+        return subtype;
       }
     }
-
     return null;
   }
 
-  private static class ShapeCollection {
-    private final Map<String, Class<?>> discriminatorValueToSubtype = new HashMap<>();
+  private static final class Discriminator {
+    final Field field;
+    final Map<String, Class<?>> subtypes;
+
+    Discriminator(Field field, Map<String, Class<?>> subtypes) {
+      this.field = field;
+      this.subtypes = subtypes;
+    }
   }
 }

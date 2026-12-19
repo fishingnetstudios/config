@@ -131,6 +131,25 @@ public class ShapeRegistryTest {
     }
   }
 
+  @Test
+  public void testRegistrationAfterLookup() {
+    ShapeRegistry registry = factory.getShapeRegistry();
+    Context ctx = factory.createContext();
+    Parent base = new Parent();
+    base.version = 1;
+    assertNull(registry.solve(ctx, base));
+
+    registry.register(Parent.class);
+    assertNull(registry.solve(ctx, base));
+    registry.register(Child1.class);
+    assertEquals(Child1.class, registry.solve(ctx, base));
+
+    base.version = 2;
+    assertNull(registry.solve(ctx, base));
+    registry.register(Child2.class);
+    assertEquals(Child2.class, registry.solve(ctx, base));
+  }
+
   static class GrantParent {
     @Discriminator protected String majorVersion;
     private int version;
