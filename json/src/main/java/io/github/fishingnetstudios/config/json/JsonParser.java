@@ -1,10 +1,10 @@
 package io.github.fishingnetstudios.config.json;
 
-import io.github.fishingnetstudios.config.Dictionary;
 import io.github.fishingnetstudios.config.SchemalessDictionary;
 import io.github.fishingnetstudios.config.json.error.MalformedJsonException;
 import java.io.IOException;
 import java.io.Reader;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -12,23 +12,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A JSON parser compliant with JSON spec (RFC 8259) that natively supports Config functionalities.<br>
- * <b>Important Considerations:</b>
- * <ul>
- *   <li>Trailing comma is allowed</li>
- *   <li>{@code null} values are ignored</li>
- *   <li>{@code /} (slash) is not escaped</li>
- *   <li>Number is handled by {@link Double#parseDouble(String)} or {@link Integer#parseInt(String)}</li>
- *   <li>Invalid Unicode codepoint is parsed as string without error</li>
- *   <li>JSON Lines is unsupported</li>
- *   <li>Comment is unsupported</li>
- * </ul>
+ * Parses one JSON value from a character stream. Arrays preserve null elements.
+ * Config dictionaries omit null-valued members. Integers outside the int range
+ * use BigInteger, and fractional or exponential numbers use finite doubles.
  */
 public class JsonParser {
   private final Reader reader;
   private final StringBuilder buffer = new StringBuilder();
-  private final char[] unicodeBuffer = new char[4];
-  private byte unicode = -1;
   private int currentChar;
   private int pos = -1;
 
@@ -95,7 +85,7 @@ public class JsonParser {
 
   /**
    * Parses the given JSON text and returns the corresponding object.
-   * @return the parsed object (JSON object, array, number, boolean) or {@code null}
+   * @return the parsed object (JSON object, array, string, number, boolean) or {@code null}
    * @throws IOException if an I/O error occurs
    */
   public @Nullable Object parse() throws IOException {
@@ -106,269 +96,183 @@ public class JsonParser {
     return value;
   }
 
-  enum State {
-    VALUE,
-    OBJECT_KEY,
-    OBJECT_DELIMITER,
-    END
+  private static final class Container {
+    final SchemalessDictionary object;
+    final ArrayList<Object> array;
+    final char close;
+    String key;
+
+    Container(boolean isObject) {
+      object = isObject ? new SchemalessDictionary() : null;
+      array = isObject ? null : new ArrayList<>();
+      close = isObject ? '}' : ']';
+    }
+
+    void add(Object value) {
+      if (object != null) object.put(key, value);
+      else array.add(value);
+    }
+
+    Object finish() {
+      return object != null ? object : array.toArray();
+    }
   }
 
-  @SuppressWarnings({"unchecked", "rawtypes"})
   private Object readValue() throws IOException {
-    class NamedDictionary {
-      final String name;
-      final Dictionary value;
-
-      NamedDictionary(String name, Dictionary value) {
-        this.name = name;
-        this.value = value;
-      }
-    }
-
-    State state = State.VALUE;
-    String key = null;
-    Object value = null;
-    Deque<Object> containers = new ArrayDeque<>();
-
-    while (currentChar != -1) {
-      String newKey = key;
-      State newState = state;
-      Object newValue = null;
-
-      switch (currentChar) {
-          // Object + String
-        case '{':
-          if (state != State.VALUE) errorUnexpectedChar();
-          newState = State.OBJECT_KEY;
-          containers.push(new NamedDictionary(key, new SchemalessDictionary()));
-          nextNonWhitespaceChar();
-          break;
-        case '}':
-          if (state != State.OBJECT_KEY && state != State.VALUE) errorUnexpectedChar();
-          NamedDictionary d = (NamedDictionary) containers.pop();
-          if (key != null && value != null) d.value.put(key, value);
-          newKey = d.name;
-          newValue = d.value;
-          newState = containers.isEmpty() ? State.END : State.VALUE;
-          nextNonWhitespaceChar();
-          break;
-        case ':':
-          if (state != State.OBJECT_DELIMITER) errorUnexpectedChar();
-          newState = State.VALUE;
-          nextNonWhitespaceChar();
-          break;
-
-          // Object & string
-        case '"':
-          if (state != State.VALUE && state != State.OBJECT_KEY) errorUnexpectedChar();
-          if (state == State.OBJECT_KEY) {
-            newKey = readString();
-            newState = State.OBJECT_DELIMITER;
-          } else {
-            newValue = readString();
-          }
-          break;
-
-          // Array
-        case '[':
-          if (state != State.VALUE) errorUnexpectedChar();
-          containers.push(new ArrayList<>());
-          nextNonWhitespaceChar();
-          break;
-        case ']':
-          if (state != State.VALUE) errorUnexpectedChar();
-          if (value != null) ((ArrayList) containers.getFirst()).add(value);
-          newValue = ((ArrayList) containers.pop()).toArray(Object[]::new);
-          newState = containers.isEmpty() ? State.END : State.VALUE;
-          nextNonWhitespaceChar();
-          break;
-
-          // Object & Array
-        case ',':
-          if (state != State.VALUE) errorUnexpectedChar();
-          if (value == null) errorUnexpectedChar();
-          if (!containers.isEmpty()) {
-            Object container = containers.getFirst();
-            if (container instanceof NamedDictionary) {
-              if (key == null) errorUnexpectedChar();
-              ((NamedDictionary) containers.getFirst()).value.put(key, value);
-              newKey = null;
-              newState = State.OBJECT_KEY;
-            } else {
-              ((ArrayList) containers.getFirst()).add(value);
-            }
-          }
-          nextNonWhitespaceChar();
-          break;
-
-          // Values
-        case 't':
-          if (state != State.VALUE) errorUnexpectedChar();
-          newValue = readLiteral("true", true);
-          break;
-        case 'f':
-          if (state != State.VALUE) errorUnexpectedChar();
-          newValue = readLiteral("false", false);
-          break;
-        case 'n':
-          if (state != State.VALUE) errorUnexpectedChar();
-          readLiteral("null", null);
-          break;
-        default:
-          if (state != State.VALUE) errorUnexpectedChar();
-          newValue = readNumber();
+    Deque<Container> stack = new ArrayDeque<>();
+    while (true) {
+      Object value;
+      if (currentChar == '{' || currentChar == '[') {
+        Container container = new Container(currentChar == '{');
+        nextNonWhitespaceChar();
+        if (currentChar != container.close) {
+          stack.push(container);
+          readKeyIfObject(container);
+          continue;
+        }
+        value = container.finish();
+        nextNonWhitespaceChar();
+      } else {
+        value = readScalar();
       }
 
-      key = newKey;
-      value = newValue;
-      state = newState;
+      // A completed value may close several enclosing containers.
+      while (true) {
+        if (stack.isEmpty()) return value;
+        Container parent = stack.peek();
+        parent.add(value);
+        if (currentChar == ',') {
+          nextNonWhitespaceChar();
+          readKeyIfObject(parent);
+          break;
+        }
+        expectCurrentChar(parent.close);
+        stack.pop();
+        value = parent.finish();
+        nextNonWhitespaceChar();
+      }
     }
-
-    if (!containers.isEmpty()) errorUnexpectedChar();
-
-    return value;
   }
 
-  private int hexToDecimal(char[] hexChars) throws IOException {
-    int result = 0;
-    for (char hexChar : hexChars) {
-      int value = Character.digit(hexChar, 16);
-      if (value == -1) {
-        throw new MalformedJsonException(errorMessage("Invalid hexadecimal character: " + hexChar));
-      }
-      result = (result << 4) + value;
+  private void readKeyIfObject(Container container) throws IOException {
+    if (container.object == null) return;
+    container.key = readString();
+    expectCurrentChar(':');
+    nextNonWhitespaceChar();
+  }
+
+  private Object readScalar() throws IOException {
+    switch (currentChar) {
+      case '"':
+        return readString();
+      case 't':
+        return readLiteral("true", true);
+      case 'f':
+        return readLiteral("false", false);
+      case 'n':
+        return readLiteral("null", null);
+      default:
+        return readNumber();
     }
-    return result;
   }
 
   private String readString() throws IOException {
     expectCurrentChar('"');
     buffer.setLength(0);
-    boolean escaped = false;
-    unicode = -1;
-
-    do {
-      readChar();
-
-      if (currentChar < ' ' || currentChar > 1114111)
-        throw new MalformedJsonException(
-            errorMessage("Illegal Unicode codepoint: U+" + Integer.toHexString(currentChar)));
-
-      if (unicode != -1) {
-        if (currentChar >= '0' && currentChar <= '9'
-            || currentChar >= 'a' && currentChar <= 'f'
-            || currentChar >= 'A' && currentChar <= 'F') {
-          unicodeBuffer[unicode++] = (char) currentChar;
-          if (unicode == 4) {
-            int codepoint = hexToDecimal(unicodeBuffer);
-            if (Character.isValidCodePoint(codepoint)) {
-              buffer.appendCodePoint(codepoint);
-              unicode = -1;
-              continue;
-            }
-          } else continue;
-        }
-
-        buffer.append('\\').append('u').append(unicodeBuffer, 0, unicode + 1);
-        unicode = -1;
-        continue;
-      }
-
-      if (escaped) {
-        switch (currentChar) {
-          case 'n':
-            buffer.append('\n');
-            break;
-          case 'r':
-            buffer.append('\r');
-            break;
-          case 't':
-            buffer.append('\t');
-            break;
-          case 'b':
-            buffer.append('\b');
-            break;
-          case 'f':
-            buffer.append('\f');
-            break;
-          case 'u':
-            unicode = 0;
-            break;
-          case '\\':
-            buffer.append('\\');
-            break;
-          case '\"':
-            buffer.append('\"');
-            break;
-          default:
-            buffer.append('\\').append((char) currentChar);
-            break;
-        }
-        escaped = false;
+    readChar();
+    while (currentChar != '"') {
+      if (currentChar < ' ') errorUnexpectedChar();
+      if (currentChar == '\\') {
+        readChar();
+        buffer.append(readEscape());
       } else {
-        if (currentChar == '\\') {
-          escaped = true;
-        } else if (currentChar == '"') {
-          break;
-        } else {
-          buffer.append((char) currentChar);
-        }
+        buffer.append((char) currentChar);
       }
-    } while (currentChar != -1);
-
-    expectCurrentChar('"');
+      readChar();
+    }
     nextNonWhitespaceChar();
-
     return buffer.toString();
   }
 
-  private <T> T readLiteral(String match, T value) throws IOException {
-    int i = 0;
-
-    do {
-      if (currentChar == match.charAt(i++)) {
-        if (i == match.length()) {
-          nextNonWhitespaceChar();
-          return value;
+  private char readEscape() throws IOException {
+    switch (currentChar) {
+      case '"':
+      case '\\':
+      case '/':
+        return (char) currentChar;
+      case 'b':
+        return '\b';
+      case 'f':
+        return '\f';
+      case 'n':
+        return '\n';
+      case 'r':
+        return '\r';
+      case 't':
+        return '\t';
+      case 'u':
+        int unit = 0;
+        for (int i = 0; i < 4; i++) {
+          readChar();
+          int digit = Character.digit(currentChar, 16);
+          if (currentChar > 127 || digit < 0) errorUnexpectedChar();
+          unit = unit * 16 + digit;
         }
-      } else {
-        errorUnexpectedChar();
-      }
+        return (char) unit;
+      default:
+        throw new MalformedJsonException(errorMessage("Invalid string escape"));
+    }
+  }
 
+  private Object readLiteral(String match, Object value) throws IOException {
+    for (int i = 0; i < match.length(); i++) {
+      expectCurrentChar(match.charAt(i));
       readChar();
-    } while (currentChar != -1);
+    }
+    skipWhitespace();
+    return value;
+  }
 
-    throw new MalformedJsonException(
-        errorMessage("End of input reached while reading literal: " + match));
+  private boolean consume(int c) throws IOException {
+    if (currentChar != c) return false;
+    buffer.append((char) c);
+    readChar();
+    return true;
+  }
+
+  private void readDigits() throws IOException {
+    if (currentChar < '0' || currentChar > '9') errorUnexpectedChar();
+    do {
+      buffer.append((char) currentChar);
+      readChar();
+    } while (currentChar >= '0' && currentChar <= '9');
   }
 
   private Number readNumber() throws IOException {
     buffer.setLength(0);
-    boolean doubleNum = false;
+    consume('-');
+    if (!consume('0')) readDigits();
+    boolean fraction = consume('.');
+    if (fraction) readDigits();
+    boolean exponent = consume('e') || consume('E');
+    if (exponent) {
+      if (!consume('+')) consume('-');
+      readDigits();
+    }
+    skipWhitespace();
 
-    do {
-      if (currentChar == '.' || currentChar == 'e' || currentChar == 'E') doubleNum = true;
-      if (currentChar == '.'
-          || currentChar == '+'
-          || currentChar == '-'
-          || currentChar == 'e'
-          || currentChar == 'E'
-          || (currentChar >= '0' && currentChar <= '9')) {
-        buffer.append((char) currentChar);
-      } else {
-        skipWhitespace();
-        break;
+    String token = buffer.toString();
+    if (fraction || exponent) {
+      double number = Double.parseDouble(token);
+      if (!Double.isFinite(number)) {
+        throw new MalformedJsonException(errorMessage("Number out of range"));
       }
-      readChar();
-    } while (currentChar != -1);
-
+      return number;
+    }
     try {
-      Number v;
-      if (doubleNum) v = Double.parseDouble(buffer.toString());
-      else v = Integer.parseInt(buffer.toString());
-      return v;
-    } catch (NumberFormatException e) {
-      throw new MalformedJsonException(errorMessage("Invalid number: " + buffer), e);
+      return Integer.valueOf(token);
+    } catch (NumberFormatException overflow) {
+      return new BigInteger(token);
     }
   }
 }

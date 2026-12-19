@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.StringWriter;
+import java.math.BigInteger;
 import java.util.Map;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.commons.text.translate.UnicodeUnescaper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class JsonParserTest {
   private static Object parse(String str) throws IOException {
@@ -41,6 +44,25 @@ public class JsonParserTest {
     assertEquals(Double.parseDouble(str), ((Number) parse(str)).doubleValue(), 1e-8);
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "+1", "+123456789", "+0.0000001", "+.0000001", ".0000001", "-.0000001", "0000", "0000.0000"
+      })
+  void rejectInvalidNumbers(String input) {
+    assertThrows(IOException.class, () -> parse(input));
+  }
+
+  @Test
+  void roundTripArray() throws IOException {
+    Object[] values = {null, "\0\b\f\n\r\t\\\"/\uD800", new BigInteger("9223372036854775808")};
+    StringWriter out = new StringWriter();
+    new JsonWriter(out).serialize(values);
+    assertArrayEquals(values, (Object[]) parse(out.toString()));
+    assertEquals("/", parse("\"\\/\""));
+    assertEquals(Map.of("b", 1), parse("{\"a\":null,\"b\":1}"));
+  }
+
   @Test
   public void testParseBoolean() throws Exception {
     assertEquals(true, parse("true"));
@@ -52,9 +74,9 @@ public class JsonParserTest {
     assertArrayEquals(new Object[] {}, (Object[]) parse("[]"));
     assertArrayEquals(new Object[] {1}, (Object[]) parse("[1]"));
     assertArrayEquals(new Object[] {1, 2}, (Object[]) parse("[1,2]"));
-    assertArrayEquals(new Object[] {1, 2}, (Object[]) parse("[1,2,]"));
-    assertArrayEquals(new Object[] {1, 2}, (Object[]) parse("[1,\n2,\n]"));
-    assertArrayEquals(new Object[] {1, 2}, (Object[]) parse("[1,\n2\n\n\n,]"));
+    assertThrows(IOException.class, () -> parse("[1,2,]"));
+    assertThrows(IOException.class, () -> parse("[1,\n2,\n]"));
+    assertThrows(IOException.class, () -> parse("[1,\n2\n\n\n,]"));
   }
 
   @Test
@@ -74,9 +96,9 @@ public class JsonParserTest {
   public void testParseBooleanArray() throws Exception {
     assertArrayEquals(new Object[] {true}, (Object[]) parse("[true]"));
     assertArrayEquals(new Object[] {true, false}, (Object[]) parse("[true,false]"));
-    assertArrayEquals(new Object[] {true, false}, (Object[]) parse("[true,false,]"));
-    assertArrayEquals(new Object[] {true, false}, (Object[]) parse("[true,\nfalse,\n]"));
-    assertArrayEquals(new Object[] {true, false}, (Object[]) parse("[true,\nfalse\n\n\n,]"));
+    assertThrows(IOException.class, () -> parse("[true,false,]"));
+    assertThrows(IOException.class, () -> parse("[true,\nfalse,\n]"));
+    assertThrows(IOException.class, () -> parse("[true,\nfalse\n\n\n,]"));
   }
 
   @Test
@@ -90,9 +112,9 @@ public class JsonParserTest {
   public void testParseStringArray() throws Exception {
     assertArrayEquals(new Object[] {"a"}, (Object[]) parse("[\"a\"]"));
     assertArrayEquals(new Object[] {"a", "b"}, (Object[]) parse("[\"a\",\"b\"]"));
-    assertArrayEquals(new Object[] {"a", "b"}, (Object[]) parse("[\"a\",\"b\",]"));
-    assertArrayEquals(new Object[] {"a", "b"}, (Object[]) parse("[\"a\",\n\"b\",\n]"));
-    assertArrayEquals(new Object[] {"a", "b"}, (Object[]) parse("[\"a\",\n\"b\"\n\n\n,]"));
+    assertThrows(IOException.class, () -> parse("[\"a\",\"b\",]"));
+    assertThrows(IOException.class, () -> parse("[\"a\",\n\"b\",\n]"));
+    assertThrows(IOException.class, () -> parse("[\"a\",\n\"b\"\n\n\n,]"));
   }
 
   @Test
@@ -105,19 +127,13 @@ public class JsonParserTest {
   @Test
   public void testParseNestedArray() throws Exception {
     assertArrayEquals(new Object[] {new Object[] {1}}, (Object[]) parse("[[1]]"));
-    assertArrayEquals(new Object[] {new Object[] {1}}, (Object[]) parse("[[1],]"));
-    assertArrayEquals(new Object[] {new Object[] {1}}, (Object[]) parse("[[1,],]"));
+    assertThrows(IOException.class, () -> parse("[[1],]"));
+    assertThrows(IOException.class, () -> parse("[[1,],]"));
     assertArrayEquals(
         new Object[] {new Object[] {1, 2}, new Object[] {3, 4}}, (Object[]) parse("[[1,2],[3,4]]"));
-    assertArrayEquals(
-        new Object[] {new Object[] {1, 2}, new Object[] {3, 4}},
-        (Object[]) parse("[[1,2],[3,4],]"));
-    assertArrayEquals(
-        new Object[] {new Object[] {1, 2}, new Object[] {3, 4}},
-        (Object[]) parse("[[1,2],\n[3,4],\n]"));
-    assertArrayEquals(
-        new Object[] {new Object[] {1, 2}, new Object[] {3, 4}},
-        (Object[]) parse("[[1,2],\n[3,4]\n\n\n,]"));
+    assertThrows(IOException.class, () -> parse("[[1,2],[3,4],]"));
+    assertThrows(IOException.class, () -> parse("[[1,2],\n[3,4],\n]"));
+    assertThrows(IOException.class, () -> parse("[[1,2],\n[3,4]\n\n\n,]"));
   }
 
   @Test
@@ -138,11 +154,10 @@ public class JsonParserTest {
     assertEquals(Map.of(), parse("{}"));
     assertEquals(Map.of("key", 1), parse("{\"key\": 1}"));
     assertEquals(Map.of("key1", 1, "key2", 2), parse("{\"key1\": 1, \"key2\": 2}"));
-    assertEquals(Map.of("key1", 1, "key2", 2), parse("{\"key1\": 1, \"key2\": 2,}"));
+    assertThrows(IOException.class, () -> parse("{\"key1\": 1, \"key2\": 2,}"));
     assertEquals(
         Map.of("nested", Map.of("key", "value")), parse("{\"nested\": {\"key\": \"value\"}}"));
-    assertEquals(
-        Map.of("nested", Map.of("key", "value")), parse("{\"nested\": {\"key\": \"value\"},}"));
+    assertThrows(IOException.class, () -> parse("{\"nested\": {\"key\": \"value\"},}"));
   }
 
   @Test
@@ -170,6 +185,6 @@ public class JsonParserTest {
   @Test
   public void testParseDeeplyNestedObjects() {
     int times = 10_000;
-    assertDoesNotThrow(() -> parse("{\"a\":".repeat(times) + "}".repeat(times)));
+    assertDoesNotThrow(() -> parse("{\"a\":".repeat(times) + "0" + "}".repeat(times)));
   }
 }

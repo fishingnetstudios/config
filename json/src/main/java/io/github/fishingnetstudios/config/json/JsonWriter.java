@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * A JSON writer compliant with JSON spec (RFC 8259) that natively supports Config functionalities.<br>
  * <b>Important Considerations:</b>
  * <ul>
- *   <li>{@code null} values are not written</li>
+ *   <li>{@code null} values are written as JSON null</li>
  *   <li>{@code /} (slash) is not escaped</li>
  *   <li>Number is handled by {@link Number#toString()}</li>
  * </ul>
@@ -55,7 +55,12 @@ public class JsonWriter {
       serializeArray(obj);
     } else if (obj instanceof String) {
       appendEscape(obj.toString());
-    } else if (obj != null) {
+    } else if (obj == null) {
+      writer.append("null");
+    } else if ((obj instanceof Double && !Double.isFinite((Double) obj))
+        || (obj instanceof Float && !Float.isFinite((Float) obj))) {
+      throw new IOException("Non-finite JSON number");
+    } else {
       writer.append(obj.toString());
     }
   }
@@ -96,26 +101,30 @@ public class JsonWriter {
           break;
         case '\n':
           writer.append('\\');
-          writer.append('\n');
+          writer.append('n');
           break;
         case '\r':
           writer.append('\\');
-          writer.append('\r');
+          writer.append('r');
           break;
         case '\t':
           writer.append('\\');
-          writer.append('\t');
+          writer.append('t');
           break;
         case '\b':
           writer.append('\\');
-          writer.append('\b');
+          writer.append('b');
           break;
         case '\f':
           writer.append('\\');
-          writer.append('\f');
+          writer.append('f');
           break;
         default:
-          writer.append(c);
+          if (c < 0x20 || Character.isSurrogate(c)) {
+            writer.append(String.format("\\u%04x", (int) c));
+          } else {
+            writer.append(c);
+          }
           break;
       }
     }
