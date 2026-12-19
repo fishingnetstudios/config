@@ -16,9 +16,9 @@
     </properties>
 
     <modules>
-        <module>core</module>
-        <module>configdoc</module>
-        <module>json</module>
+        <module>config-core</module>
+        <module>config-configdoc</module>
+        <module>config-json</module>
     </modules>
 
     <developers>

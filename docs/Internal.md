@@ -36,9 +36,9 @@ Simple, lightweight, adaptable and extendable:
 16. `Dictionary` is the reserved `Simple typed` `Object` representing a configuration section
 
 ## Modules
-- `core`: contains the framework, built-in type adapters, built-in processor and common utilities
-- `configdoc`: configuration documentation generator
-- `json`: JSON parser and writer
+- `config-core`: contains the framework, built-in type adapters, built-in processor and common utilities
+- `config-configdoc`: configuration documentation generator
+- `config-json`: JSON parser and writer
 
 ## Flows
 - Normalize and denormalize objects
