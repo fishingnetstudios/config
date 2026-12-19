@@ -11,9 +11,12 @@ import io.github.fishingnetstudios.config.meta.Shape;
 import io.github.fishingnetstudios.config.type.ComplexTypes;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -84,6 +87,24 @@ public class ShapeRegistryImpl implements ShapeRegistry {
               + " [discriminator] from "
               + field.getDeclaringClass().getName());
     }
+  }
+
+  @Override
+  public @NotNull Map<String, Map<String, Class<?>>> mappings(@NotNull ClassSchema schema) {
+    Class<?> base = schema.type();
+    Map<String, Map<String, Class<?>>> result = new LinkedHashMap<>();
+    for (ClassProperty discriminator : schema.effectiveDiscriminators()) {
+      Map<String, Class<?>> registered = shapes.get(discriminator.field());
+      if (registered == null) continue;
+      Map<String, Class<?>> compatible = new TreeMap<>();
+      registered.forEach((value, target) -> {
+        if (target != base && base.isAssignableFrom(target)) compatible.put(value, target);
+      });
+      if (!compatible.isEmpty()) {
+        result.put(discriminator.name(), Collections.unmodifiableMap(compatible));
+      }
+    }
+    return Collections.unmodifiableMap(result);
   }
 
   private ClassValue<Discriminator[]> newLookups() {

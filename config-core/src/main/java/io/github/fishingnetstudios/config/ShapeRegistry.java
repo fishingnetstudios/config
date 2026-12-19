@@ -1,9 +1,11 @@
 package io.github.fishingnetstudios.config;
 
+import io.github.fishingnetstudios.config.blueprint.ClassSchema;
 import io.github.fishingnetstudios.config.context.Context;
 import io.github.fishingnetstudios.config.error.ShapeLinkingAmbiguityException;
 import io.github.fishingnetstudios.config.meta.Shape;
 import io.github.fishingnetstudios.config.meta.Shapes;
+import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,4 +40,12 @@ public interface ShapeRegistry {
    * @return the shape class
    */
   @Nullable Class<?> solve(@NotNull Context ctx, @NotNull Object base);
+
+  /**
+   * Returns compatible shapes by effective discriminator property name and registered value.
+   * The outer map follows discriminator resolution order.
+   */
+  default @NotNull Map<String, Map<String, Class<?>>> mappings(@NotNull ClassSchema schema) {
+    throw new UnsupportedOperationException("This shape registry does not expose its mappings");
+  }
 }
