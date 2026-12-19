@@ -1,16 +1,16 @@
-module dev.anhcraft.config {
-  exports dev.anhcraft.config;
-  exports dev.anhcraft.config.adapter;
-  exports dev.anhcraft.config.adapter.defaults;
-  exports dev.anhcraft.config.blueprint;
-  exports dev.anhcraft.config.context;
-  exports dev.anhcraft.config.context.injector;
-  exports dev.anhcraft.config.error;
-  exports dev.anhcraft.config.meta;
-  exports dev.anhcraft.config.type;
-  exports dev.anhcraft.config.util;
-  exports dev.anhcraft.config.validate;
-  exports dev.anhcraft.config.validate.check;
+module io.github.fishingnetstudios.config {
+  exports io.github.fishingnetstudios.config;
+  exports io.github.fishingnetstudios.config.adapter;
+  exports io.github.fishingnetstudios.config.adapter.defaults;
+  exports io.github.fishingnetstudios.config.blueprint;
+  exports io.github.fishingnetstudios.config.context;
+  exports io.github.fishingnetstudios.config.context.injector;
+  exports io.github.fishingnetstudios.config.error;
+  exports io.github.fishingnetstudios.config.meta;
+  exports io.github.fishingnetstudios.config.type;
+  exports io.github.fishingnetstudios.config.util;
+  exports io.github.fishingnetstudios.config.validate;
+  exports io.github.fishingnetstudios.config.validate.check;
 
   requires jdk.unsupported;
   requires org.jetbrains.annotations;

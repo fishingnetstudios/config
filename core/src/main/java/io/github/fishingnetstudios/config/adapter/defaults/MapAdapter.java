@@ -1,0 +1,67 @@
+package io.github.fishingnetstudios.config.adapter.defaults;
+
+import io.github.fishingnetstudios.config.Dictionary;
+import io.github.fishingnetstudios.config.SchemalessDictionary;
+import io.github.fishingnetstudios.config.adapter.TypeAdapter;
+import io.github.fishingnetstudios.config.context.Context;
+import io.github.fishingnetstudios.config.type.ComplexTypes;
+import io.github.fishingnetstudios.config.type.SimpleTypes;
+import java.lang.reflect.Type;
+import java.util.*;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+@SuppressWarnings({"rawtypes", "unchecked"})
+public class MapAdapter implements TypeAdapter<Map> {
+  public static final MapAdapter INSTANCE = new MapAdapter();
+
+  @Override
+  public @Nullable Object simplify(
+      @NotNull Context ctx, @NotNull Class<? extends Map> sourceType, @NotNull Map value) {
+    Dictionary dict = new SchemalessDictionary();
+    Set<Map.Entry> entries = value.entrySet();
+    for (Map.Entry object : entries) {
+      Object key = ctx.simplify(ctx, object.getKey().getClass(), object.getKey());
+      if (key == null || !SimpleTypes.isScalar(key.getClass())) continue;
+      Object val = ctx.simplify(ctx, object.getValue().getClass(), object.getValue());
+      if (val == null) continue;
+      dict.put(String.valueOf(key), val);
+    }
+    return dict.isEmpty() ? null : dict;
+  }
+
+  @Override
+  public @Nullable Map complexify(
+      @NotNull Context ctx, @NotNull Object value, @NotNull Type targetType) {
+    if (value instanceof Dictionary) {
+      Type keyType = ComplexTypes.getActualTypeArgument(targetType, 0);
+      Type valueType = ComplexTypes.getActualTypeArgument(targetType, 1);
+      if (keyType == null || valueType == null) return null;
+
+      Class<?> targetClazz;
+      try {
+        targetClazz = ComplexTypes.erasure(targetType);
+      } catch (ClassNotFoundException e) {
+        return null;
+      }
+      Map<Object, Object> map;
+
+      if (HashMap.class.isAssignableFrom(targetClazz)) {
+        map = new HashMap<>();
+      } else if (SortedMap.class.isAssignableFrom(targetClazz)) {
+        map = new TreeMap<>();
+      } else {
+        map = new LinkedHashMap<>();
+      }
+
+      for (Map.Entry<String, Object> entry : ((Dictionary) value).entrySet()) {
+        Object key = ctx.complexify(ctx, entry.getKey(), keyType);
+        Object val = ctx.complexify(ctx, entry.getValue(), valueType);
+        if (key == null || val == null) continue;
+        map.put(key, val);
+      }
+      return map;
+    }
+    return null;
+  }
+}

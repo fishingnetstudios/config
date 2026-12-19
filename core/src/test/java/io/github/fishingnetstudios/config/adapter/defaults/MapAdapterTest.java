@@ -1,0 +1,140 @@
+package io.github.fishingnetstudios.config.adapter.defaults;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import io.github.fishingnetstudios.config.ConfigFactory;
+import io.github.fishingnetstudios.config.Dictionary;
+import io.github.fishingnetstudios.config.context.Context;
+import io.github.fishingnetstudios.config.type.TypeToken;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeMap;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+public class MapAdapterTest {
+  private static Context context;
+  private static MapAdapter adapter;
+
+  @BeforeAll
+  public static void setUp() {
+    context = ConfigFactory.create().build().createContext();
+    adapter = new MapAdapter();
+  }
+
+  @Test
+  public void testSimplify1D() {
+    Map<Integer, String> vehicle = new HashMap<>();
+    vehicle.put(0, "Car");
+    vehicle.put(1, "Truck");
+    vehicle.put(2, "Motorcycle");
+    Object simplified = adapter.simplify(context, Map.class, vehicle);
+    assertInstanceOf(Dictionary.class, simplified);
+    assertEquals(
+        Dictionary.of(
+            Map.of(
+                "0", "Car",
+                "1", "Truck",
+                "2", "Motorcycle")),
+        simplified);
+  }
+
+  @Test
+  public void testSimplify1DCompoundKey() {
+    Map<int[], String> location = new HashMap<>();
+    location.put(new int[] {0, 0}, "Home");
+    location.put(new int[] {0, 1}, "Office");
+    location.put(new int[] {1, 0}, "School");
+    assertNull(adapter.simplify(context, Map.class, location));
+  }
+
+  @Test
+  public void testSimplify2D() {
+    Map<String, Map<String, Integer>> stock = new HashMap<>();
+    stock.put("Bob", Map.of("Apple", 10, "Banana", 20));
+    stock.put("Alice", Map.of("Apple", 5, "Banana", 15));
+    Object simplified = adapter.simplify(context, Map.class, stock);
+    assertInstanceOf(Dictionary.class, simplified);
+    assertEquals(
+        Dictionary.of(
+            Map.of(
+                "Bob",
+                    Dictionary.of(
+                        Map.of(
+                            "Apple", 10,
+                            "Banana", 20)),
+                "Alice",
+                    Dictionary.of(
+                        Map.of(
+                            "Apple", 5,
+                            "Banana", 15)))),
+        simplified);
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  public void testComplexify() {
+    Dictionary dict =
+        Dictionary.of(
+            Map.of(
+                "0", "Car",
+                "1", "Truck",
+                "2", "Motorcycle"));
+    Map<Integer, String> vehicle =
+        adapter.complexify(context, dict, new TypeToken<HashMap<Integer, String>>() {});
+    assertInstanceOf(Map.class, vehicle);
+    assertEquals("Car", vehicle.get(0));
+    assertEquals("Truck", vehicle.get(1));
+    assertEquals("Motorcycle", vehicle.get(2));
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  public void testComplexify2D() {
+    Dictionary dict =
+        Dictionary.of(
+            Map.of(
+                "Bob",
+                    Dictionary.of(
+                        Map.of(
+                            "Apple", "10",
+                            "Banana", "20")),
+                "Alice", Dictionary.of(Map.of("Apple", 5, "Banana", "15.0001"))));
+    Map<String, Map<String, Integer>> stock =
+        adapter.complexify(context, dict, new TypeToken<Map<String, Map<String, Integer>>>() {});
+    assertInstanceOf(LinkedHashMap.class, stock);
+    assertInstanceOf(LinkedHashMap.class, stock.get("Bob"));
+    assertEquals(new LinkedHashMap<>(Map.of("Apple", 10, "Banana", 20)), stock.get("Bob"));
+    assertInstanceOf(LinkedHashMap.class, stock.get("Alice"));
+    assertEquals(new LinkedHashMap<>(Map.of("Apple", 5, "Banana", 15)), stock.get("Alice"));
+  }
+
+  @Test
+  public void testComplexifyUseHashMap() {
+    assertInstanceOf(
+        HashMap.class,
+        adapter.complexify(
+            context,
+            Dictionary.of(Map.of("foo", "bar")),
+            new TypeToken<HashMap<String, String>>() {}));
+  }
+
+  @Test
+  public void testComplexifyUseTreeMap() {
+    assertInstanceOf(
+        TreeMap.class,
+        adapter.complexify(
+            context,
+            Dictionary.of(Map.of("foo", "bar")),
+            new TypeToken<TreeMap<String, String>>() {}));
+  }
+
+  @Test
+  public void testComplexifyUseLinkedHashMap() {
+    assertInstanceOf(
+        LinkedHashMap.class,
+        adapter.complexify(
+            context, Dictionary.of(Map.of("foo", "bar")), new TypeToken<Map<String, String>>() {}));
+  }
+}
