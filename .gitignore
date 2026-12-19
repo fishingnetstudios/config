@@ -10,3 +10,4 @@ out/
 /bukkit/doc/
 /example/configdoc/
 /references
+*.versionsBackup
