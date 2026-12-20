@@ -1,56 +1,32 @@
-# Benchmark
+# Config benchmarks
 
-## Table of contents
-- DirectGsonBenchmark, PreparedGsonBenchmark, NormalizerGsonBenchmark
-- AdapterProviderBenchmark
+Run these commands from the repository root. The first command installs Config Core, Config JSON, and ConfigDoc from your checkout. The second builds the standalone JMH suite and copies its dependencies.
 
-## Information
-```
-# JMH version: 1.37
-# VM version: JDK 11.0.19, OpenJDK 64-Bit Server VM, 11.0.19+7
-# VM invoker: adoptium-11-x64-hotspot-windows
-# Blackhole mode: full + dont-inline hint (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
-# Warmup: 3 iterations, 1 s each
-# Measurement: 5 iterations, 10 s each
-# Timeout: 10 min per iteration
-# Threads: 1 thread, will synchronize iterations
-# Benchmark mode: Average time, time/op
+```sh
+mvn -pl config-configdoc -am install
+mvn -f benchmark/pom.xml clean package dependency:copy-dependencies
 ```
 
-## DirectGsonBenchmark
-- Given: POJO
-- Measure: GSON serialization time
+If the reactor version differs from `config.version` in [the benchmark POM](pom.xml), pass `-Dconfig.version=<reactor-version>` to the second command. When switching checkouts that share a version, repeat both commands so JMH uses the current build.
 
-```
-Benchmark                                     Mode  Cnt     Score      Error   Units
-DirectGsonBenchmark.benchmarkConfigGson       avgt    5   6981,339 ±  125,938  ns/op
-```
+On Windows PowerShell, list the cases and run a short smoke test with the following commands. On macOS and Linux, use `:` as the classpath separator.
 
-## PreparedGsonBenchmark
-- Given: Normalized POJO as a Dictionary
-- Measure: GSON serialization time
-
-```
-Benchmark                                     Mode  Cnt     Score      Error   Units
-PreparedGsonBenchmark.benchmarkConfigGson     avgt    5   7513,901 ±  293,557  ns/op
+```powershell
+$benchmarkClasspath = 'benchmark/target/classes;benchmark/target/dependency/*'
+java -cp $benchmarkClasspath io.github.fishingnetstudios.config.benchmark.BenchmarkRunner -l
+java -cp $benchmarkClasspath io.github.fishingnetstudios.config.benchmark.BenchmarkRunner -f 1 -wi 0 -i 1 -r 100ms -foe true
 ```
 
-## NormalizerGsonBenchmark
-- Given: POJO
-- Measure: Normalization + GSON serialization time
+| JMH filter | Timed work |
+| --- | --- |
+| `ModelConversionBenchmark` | Default-factory normalization and denormalization of prepared Store fixtures with 5 or 100 products and the same number of transactions. Denormalization starts from a prepared dictionary. |
+| `ConfigDocBenchmark` | ConfigDoc library export of a nested Store schema to compact JSON in memory. Setup prepares the root and warms schema caches. |
+| `JsonParsingBenchmark` | Gson and Config JSON parsing to a tree or a Java model. |
+| `JsonWritingBenchmark` | Gson and Config JSON writing from a Java model or a prepared dictionary. The Config JSON model case includes normalization. |
+| `AdapterProviderBenchmark` | Normalization with the simple, indexed, and cacheable adapter providers. |
 
-```
-Benchmark                                    Mode  Cnt      Score      Error   Units
-NormalizerGsonBenchmark.benchmarkConfigGson   avgt    5  13854,957 ± 1711,302  ns/op
-```
+For a measurement run, pass the desired filter and use the benchmark's configured iterations and warmup. Record the checkout, JDK, and JMH settings with the results.
 
-## AdapterProviderBenchmark
-- Given: POJO
-- Measure: Normalization time using 3 different type adapters
-
-```
-Benchmark                                     Mode  Cnt     Score      Error  Units
-AdapterProviderBenchmark.useCacheableAdapter  avgt    5  4758,886 ±  554,990  ns/op
-AdapterProviderBenchmark.useIndexedAdapter    avgt    5  5781,609 ± 1286,541  ns/op
-AdapterProviderBenchmark.useSimpleAdapter     avgt    5  5566,992 ±  385,030  ns/op
+```powershell
+java -cp $benchmarkClasspath io.github.fishingnetstudios.config.benchmark.BenchmarkRunner 'ModelConversionBenchmark|ConfigDocBenchmark'
 ```

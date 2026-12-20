@@ -34,7 +34,8 @@ public class JsonParsingBenchmark {
     denormalizer = fac.getDenormalizer();
     gson = new Gson();
     json = gson.toJson(Store.createDummy());
-    denormalizer.denormalize(json, Store.class); // trigger cache
+    JsonParser parser = new JsonParser(new BufferedReader(new StringReader(json)));
+    denormalizer.denormalize(parser.parse(), Store.class);
   }
 
   @Benchmark

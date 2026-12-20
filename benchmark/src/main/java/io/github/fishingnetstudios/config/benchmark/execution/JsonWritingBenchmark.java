@@ -1,6 +1,7 @@
 package io.github.fishingnetstudios.config.benchmark.execution;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import io.github.fishingnetstudios.config.benchmark.common.Store;
 import io.github.fishingnetstudios.config.ConfigFactory;
 import io.github.fishingnetstudios.config.ConfigNormalizer;
@@ -9,7 +10,6 @@ import io.github.fishingnetstudios.config.json.JsonWriter;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.Blackhole;
 
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +32,9 @@ public class JsonWritingBenchmark {
     gson = new Gson();
     normalizer = ConfigFactory.create().build().getNormalizer();
     dictionary = (Dictionary) normalizer.normalize(model);
+    if (!gson.toJsonTree(dictionary).equals(JsonParser.parseString(writeCustomJson(dictionary)))) {
+      throw new IllegalStateException("The JSON writers produced different Store dictionaries");
+    }
   }
 
   @Benchmark
@@ -41,10 +44,7 @@ public class JsonWritingBenchmark {
 
   @Benchmark
   public void writingJsonFromModelUsingCustom(Blackhole hell) throws Exception {
-    StringWriter sw = new StringWriter();
-    JsonWriter jw = new JsonWriter(new BufferedWriter(sw));
-    jw.serialize(normalizer.normalize(model));
-    hell.consume(sw.toString());
+    hell.consume(writeCustomJson(normalizer.normalize(model)));
   }
 
   @Benchmark
@@ -54,9 +54,12 @@ public class JsonWritingBenchmark {
 
   @Benchmark
   public void writingJsonFromDictionaryUsingCustom(Blackhole hell) throws IOException {
-    StringWriter sw = new StringWriter();
-    JsonWriter jw = new JsonWriter(new BufferedWriter(sw));
-    jw.serialize(dictionary);
-    hell.consume(sw.toString());
+    hell.consume(writeCustomJson(dictionary));
+  }
+
+  private String writeCustomJson(Object value) throws IOException {
+    StringWriter output = new StringWriter();
+    new JsonWriter(output).serialize(value);
+    return output.toString();
   }
 }
