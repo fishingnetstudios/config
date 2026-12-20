@@ -1,0 +1,103 @@
+name: Continuous Benchmark
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: benchmark-pages
+  queue: max
+
+permissions: {}
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build benchmarks from this checkout
+        run: |
+          mvn -B -ntp -pl config-configdoc -am -DskipTests install
+          mvn -B -ntp -f benchmark/pom.xml clean package dependency:copy-dependencies
+
+      - name: Run JMH
+        run: |
+          java -cp 'benchmark/target/classes:benchmark/target/dependency/*' \
+            io.github.fishingnetstudios.config.benchmark.BenchmarkRunner \
+            -f 1 -wi 3 -i 5 -w 1s -r 1s -foe true \
+            -rf json -rff benchmark/target/jmh-result.json
+
+      - name: Label parameterized benchmark results
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const results = JSON.parse(fs.readFileSync('benchmark/target/jmh-result.json', 'utf8'));
+          // The action identifies chart series by benchmark name alone.
+          for (const result of results) {
+            const params = Object.entries(result.params ?? {}).sort(([a], [b]) => a.localeCompare(b));
+            if (params.length) {
+              const label = params.map(([key, value]) => `${key}=${value}`).join(', ');
+              result.benchmark += ` [${label}]`;
+            }
+          }
+          fs.writeFileSync('benchmark/target/benchmark-charts.json', JSON.stringify(results));
+          NODE
+
+      - name: Initialize gh-pages on the first run
+        run: |
+          pages_ref=$(git ls-remote --heads origin refs/heads/gh-pages)
+          if [[ -z "$pages_ref" ]]; then
+            empty_tree=$(git mktree </dev/null)
+            initial_commit=$(git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit-tree "$empty_tree" -m 'Initialize benchmark history')
+            git push origin "$initial_commit:refs/heads/gh-pages"
+          fi
+
+      - name: Store benchmark history on gh-pages
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1
+        with:
+          name: Config JMH Benchmarks
+          tool: jmh
+          output-file-path: benchmark/target/benchmark-charts.json
+          gh-pages-branch: gh-pages
+          benchmark-data-dir-path: dev/bench
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+
+      - name: Stage charts for GitHub Pages
+        shell: bash
+        run: |
+          git fetch --no-tags origin refs/heads/gh-pages
+          mkdir -p "$RUNNER_TEMP/benchmark-pages"
+          git archive FETCH_HEAD dev/bench | tar -x -C "$RUNNER_TEMP/benchmark-pages"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/benchmark-pages
+
+  deploy:
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}dev/bench/
+    steps:
+      - name: Deploy benchmark charts
+        id: deployment
+        uses: actions/deploy-pages@v4
