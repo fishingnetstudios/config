@@ -1,7 +1,8 @@
 # config
 
-![Release](https://github.com/anhcraft/config/actions/workflows/maven.yml/badge.svg)
-[![](https://jitpack.io/v/anhcraft/config.svg)](https://jitpack.io/#anhcraft/config) [![codecov](https://codecov.io/github/anhcraft/config/graph/badge.svg?token=DJJX0BNFNU)](https://codecov.io/github/anhcraft/config)<br>
+![GitHub Release](https://img.shields.io/github/v/release/fishingnetstudios/config)
+![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/fishingnetstudios/config/maven.yml)
+[![](https://jitpack.io/v/fishingnetstudios/config.svg)](https://jitpack.io/#fishingnetstudios/config)<br>
 
 A Java library for working with configuration.
 
