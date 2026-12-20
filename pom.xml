@@ -18,6 +18,7 @@
     <modules>
         <module>config-core</module>
         <module>config-configdoc</module>
+        <module>config-configdoc-cli</module>
         <module>config-json</module>
     </modules>
 
