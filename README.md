@@ -18,7 +18,7 @@ A Java library for working with configuration.
 - Support common Java data types
 - Adaptable _with_ various configuration formats
 - Extendable _using_ type adapter and processor
-- Config documentation generator (ConfigDoc)
+- [ConfigDoc JSON export](docs/ConfigDoc.md)
 
 ## Getting started
 Check out the [wiki](https://github.com/anhcraft/config/wiki/) for installation guide, tutorials and code examples.

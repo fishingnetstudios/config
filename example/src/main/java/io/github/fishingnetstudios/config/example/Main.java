@@ -90,12 +90,12 @@ public class Main {
     System.out.println();
 
     // Generate config documentation
-    new ConfigDocBuilder()
+    new ConfigDocBuilder(factory)
         .withSchema(factory.getSchema(Warehouse.class))
         .withSchema(factory.getSchema(Item.class))
         .withSchema(factory.getSchema(Weapon.class))
         .withSchema(factory.getSchema(Location.class))
         .withSchema(factory.getSchema(Storage.class))
-        .generate(new File("example/configdoc"));
+        .generate(new File("example/configdoc.json"));
   }
 }

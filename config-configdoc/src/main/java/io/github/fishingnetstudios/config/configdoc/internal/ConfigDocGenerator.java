@@ -1,302 +1,370 @@
 package io.github.fishingnetstudios.config.configdoc.internal;
 
-import dev.anhcraft.jvmkit.utils.FileUtil;
+import io.github.fishingnetstudios.config.ConfigFactory;
 import io.github.fishingnetstudios.config.Dictionary;
+import io.github.fishingnetstudios.config.SchemalessDictionary;
+import io.github.fishingnetstudios.config.adapter.TypeInferencer;
+import io.github.fishingnetstudios.config.adapter.defaults.EnumAdapter;
+import io.github.fishingnetstudios.config.blueprint.ClassProperty;
+import io.github.fishingnetstudios.config.blueprint.ClassSchema;
 import io.github.fishingnetstudios.config.blueprint.DictionaryProperty;
 import io.github.fishingnetstudios.config.blueprint.DictionarySchema;
+import io.github.fishingnetstudios.config.blueprint.Processor;
 import io.github.fishingnetstudios.config.blueprint.Property;
 import io.github.fishingnetstudios.config.blueprint.Schema;
-import io.github.fishingnetstudios.config.configdoc.entity.SchemaEntity;
+import io.github.fishingnetstudios.config.configdoc.ConfigDocBuilder.SchemaBindingResolver;
+import io.github.fishingnetstudios.config.type.ComplexTypes;
 import io.github.fishingnetstudios.config.type.TypeResolver;
-import java.io.File;
-import java.lang.reflect.GenericArrayType;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.lang.reflect.TypeVariable;
+import io.github.fishingnetstudios.config.validate.check.Validation;
+import java.lang.reflect.*;
 import java.util.*;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import org.jetbrains.annotations.ApiStatus;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
-import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
-public class ConfigDocGenerator {
-  private static final ResourceLoader resourceLoader = new ResourceLoader();
-  private final List<SchemaEntity> schemaEntities;
-  private final Map<Pattern, String> javaDocs;
-  private final File output;
+public final class ConfigDocGenerator {
+  private final ConfigFactory factory;
+  private final List<Schema<?>> roots;
+  private final SchemaBindingResolver bindingResolver;
+  private final Map<Schema<?>, String> schemaIds = new IdentityHashMap<>();
+  private final Map<Type, String> typeIds = new HashMap<>();
+  private final Map<Validation, String> validationIds = new IdentityHashMap<>();
+  private final Map<Class<?>, List<ClassSchema>> suppliedClasses = new HashMap<>();
+  private final Map<Class<?>, ClassSchema> scannedClasses = new HashMap<>();
+  private final Dictionary schemas = new SchemalessDictionary();
+  private final Dictionary types = new SchemalessDictionary();
+  private final Dictionary validations = new SchemalessDictionary();
 
   public ConfigDocGenerator(
-      List<SchemaEntity> schemaEntities, Map<Pattern, String> javaDocs, File output) {
-    this.schemaEntities = schemaEntities;
-    this.javaDocs = javaDocs;
-    this.output = output;
-  }
-
-  public ConfigDocGenerator generate() {
-    output.mkdirs();
-
-    ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
-    templateResolver.setSuffix(".html");
-    templateResolver.setTemplateMode("HTML5");
-    templateResolver.setCacheable(true);
-
-    TemplateEngine templateEngine = new TemplateEngine();
-    templateEngine.setTemplateResolver(templateResolver);
-
-    Map<String, Object> globalVars = new HashMap<>();
-    globalVars.put("schemaEntities", schemaEntities);
-    globalVars.put("generator", this);
-
-    for (SchemaEntity entity : schemaEntities) {
-      Context context = new Context(Locale.US, globalVars);
-      context.setVariable("title", entity.getName());
-      context.setVariable("fileName", entity.getPageFileName());
-      context.setVariable("schema", entity.getSchema());
-      String text = templateEngine.process("schema", context);
-      FileUtil.write(new File(output, entity.getPageFileName()), text);
-    }
-
-    {
-      Context context = new Context(Locale.US, globalVars);
-      String text = templateEngine.process("home", context);
-      FileUtil.write(new File(output, "home.html"), text);
-    }
-
-    FileUtil.write(new File(output, "main.css"), resourceLoader.get("main.css"));
-    FileUtil.write(new File(output, "tooltip.css"), resourceLoader.get("tooltip.css"));
-    FileUtil.write(new File(output, "main.js"), resourceLoader.get("main.js"));
-    FileUtil.write(new File(output, "search.js"), generateSearchModule());
-    return this;
-  }
-
-  private String generateSearchModule() {
-    Map<String, List<Integer>> keywordMap = new HashMap<>();
-    for (int i = 0; i < schemaEntities.size(); i++) {
-      SchemaEntity entity = schemaEntities.get(i);
-
-      // collect keywords
-      Set<String> keywords = new HashSet<>();
-      collectKeywords(entity.getSchema(), keywords);
-      keywords.add(entity.getName());
-
-      // tokenize keywords
-      Set<String> tokens = new HashSet<>();
-      for (String keyword : keywords) {
-        tokens.add(keyword);
-        tokens.addAll(tokenize(keyword));
-      }
-
-      // add tokens to search index
-      for (String token : tokens) {
-        keywordMap.computeIfAbsent(token.toLowerCase(), key -> new ArrayList<>()).add(i);
-      }
-    }
-    StringJoiner keywordJoiner = new StringJoiner(",");
-    for (Map.Entry<String, List<Integer>> entry : keywordMap.entrySet()) {
-      keywordJoiner.add(
-          String.format(
-              "\"%s\":[%s]",
-              entry.getKey(),
-              entry.getValue().stream().map(Object::toString).collect(Collectors.joining(","))));
-    }
-    String schemaIndex =
-        schemaEntities.stream()
-            .map(schem ->
-                "{\"name\":\""
-                    + schem.getName()
-                    + "\",\"path\":\""
-                    + schem.getPageFileName()
-                    + "\"}")
-            .collect(Collectors.joining(","));
-    return resourceLoader
-        .get("search.js")
-        .replace("/*__SCHEMA_INDEX__*/", schemaIndex)
-        .replace("/*__KEYWORD_INDEX__*/", keywordJoiner.toString());
-  }
-
-  private void collectKeywords(Schema<?> schema, Set<String> keywords) {
-    keywords.addAll(schema.propertyNames());
-    for (Property property : schema.properties()) {
-      if (property instanceof DictionaryProperty) {
-        DictionarySchema ds = ((DictionaryProperty) property).schema();
-        if (ds == null) continue;
-        collectKeywords(ds, keywords);
+      ConfigFactory factory, List<Schema<?>> roots, SchemaBindingResolver bindingResolver) {
+    this.factory = factory;
+    this.roots = List.copyOf(roots);
+    this.bindingResolver = bindingResolver;
+    for (Schema<?> root : roots) {
+      if (root instanceof ClassSchema) {
+        ClassSchema schema = (ClassSchema) root;
+        List<ClassSchema> candidates =
+            suppliedClasses.computeIfAbsent(schema.type(), ignored -> new ArrayList<>());
+        if (candidates.stream().noneMatch(candidate -> candidate == schema)) candidates.add(schema);
       }
     }
   }
 
-  private List<String> tokenize(String str) {
-    List<String> tokens = new ArrayList<>();
-    StringBuilder buffer = new StringBuilder();
-    int consecutiveUppercase = 0;
-    char[] charArray = str.toCharArray();
-    for (int i = 0; i < charArray.length; i++) {
-      char ch = charArray[i];
-      if (Character.isLetterOrDigit(ch)) {
-        if (Character.isUpperCase(ch)) {
-          consecutiveUppercase++;
-        }
-        buffer.append(ch);
-        boolean hasNextWord =
-            i < charArray.length - 1
-                && Character.isLowerCase(charArray[i])
-                && Character.isUpperCase(charArray[i + 1]);
-        boolean endOfAbbr =
-            i < charArray.length - 1
-                && Character.isUpperCase(charArray[i])
-                && Character.isLowerCase(charArray[i + 1])
-                && consecutiveUppercase > 1;
-        if (!(hasNextWord || endOfAbbr)) continue;
-      }
-      if (buffer.length() > 0) {
-        tokens.add(buffer.toString().toLowerCase());
-        buffer.setLength(0);
-        consecutiveUppercase = 0;
-      }
-    }
-    if (buffer.length() > 0) tokens.add(buffer.toString().toLowerCase());
-    return tokens;
+  public Dictionary build() {
+    String[] rootIds = roots.stream().map(this::schemaId).distinct().toArray(String[]::new);
+    return object(
+        "formatVersion",
+        "1.0",
+        "roots",
+        rootIds,
+        "schemas",
+        schemas,
+        "types",
+        types,
+        "validations",
+        validations);
   }
 
-  // Copy from ComplexTypes#describe
-  @SuppressWarnings("unused") // TO BE CALLED BY THYMELEAF
-  @ApiStatus.Internal
-  public String generateInteractiveType(Type type, boolean simple) {
-    if (type instanceof GenericArrayType) {
-      GenericArrayType arrayType = (GenericArrayType) type;
-      return String.format(
-          "%s[]", generateInteractiveType(arrayType.getGenericComponentType(), simple));
-    } else if (type instanceof ParameterizedType) {
-      ParameterizedType paramType = (ParameterizedType) type;
-      String args =
-          Arrays.stream(paramType.getActualTypeArguments())
-              .map(a -> generateInteractiveType(a, simple))
-              .collect(Collectors.joining(","));
-      if (paramType.getOwnerType() != null)
-        return String.format(
-            "%s.%s&lt;%s&gt;",
-            generateInteractiveType(paramType.getOwnerType(), simple),
-            generateInteractiveType(paramType.getRawType(), simple),
-            args);
-      else
-        return String.format(
-            "%s&lt;%s&gt;", generateInteractiveType(paramType.getRawType(), simple), args);
-    } else if (type instanceof TypeVariable) {
-      return ((TypeVariable<?>) type).getName();
-    } else if (type instanceof TypeResolver) {
-      return generateInteractiveType(((TypeResolver) type).provideType(), simple);
-    } else if (type instanceof Class) {
+  private String schemaId(Schema<?> schema) {
+    String existing = schemaIds.get(schema);
+    if (existing != null) return existing;
+
+    String id = "s" + (schemaIds.size() + 1);
+    schemaIds.put(schema, id);
+    Dictionary definition;
+    if (schema instanceof ClassSchema) {
+      definition = object("kind", "class", "type", typeId(((ClassSchema) schema).type()));
+    } else if (schema instanceof DictionarySchema) {
+      definition = object("kind", "dictionary");
+    } else {
+      throw new IllegalArgumentException("Unsupported schema implementation: " + schema.getClass());
+    }
+    schemas.put(id, definition);
+    definition.put(
+        "properties",
+        schema.properties().stream()
+            .map(property -> property(schema, property))
+            .toArray(Dictionary[]::new));
+    if (schema instanceof ClassSchema) addShapes(definition, (ClassSchema) schema);
+    return id;
+  }
+
+  private Dictionary property(Schema<?> owner, Property property) {
+    Type type = unwrap(property.type());
+    Dictionary definition =
+        object(
+            "name", property.name(),
+            "aliases", property.aliases().toArray(String[]::new),
+            "description", property.description().toArray(String[]::new),
+            "type", typeId(type),
+            "validations",
+                property.validator().validations().stream()
+                    .map(this::validationId)
+                    .toArray(String[]::new));
+    List<Dictionary> bindings = new ArrayList<>();
+    if (property instanceof ClassProperty) {
+      ClassProperty field = (ClassProperty) property;
+      definition.putAll(
+          object(
+              "fieldName",
+              field.field().getName(),
+              "optional",
+              field.isOptional(),
+              "constant",
+              field.isConstant(),
+              "transient",
+              field.isTransient(),
+              "fallback",
+              field.isFallback(),
+              "discriminator",
+              field.isDiscriminator()));
+      addProcessor(definition, "normalizer", field.normalizer());
+      addProcessor(definition, "denormalizer", field.denormalizer());
+      collectBindings((ClassSchema) owner, field, type, new ArrayList<>(), bindings);
+    } else if (property instanceof DictionaryProperty) {
+      DictionarySchema nested = ((DictionaryProperty) property).schema();
+      if (nested != null) {
+        Object[] path = component(type) == null ? new Object[0] : new Object[] {"component"};
+        bindings.add(object("path", path, "schema", schemaId(nested)));
+      }
+    }
+    if (!bindings.isEmpty()) definition.put("bindings", bindings.toArray(Dictionary[]::new));
+    return definition;
+  }
+
+  private void addProcessor(Dictionary property, String direction, Processor processor) {
+    if (processor == null) return;
+    property.put(direction, object("strategy", processor.strategy().name()));
+  }
+
+  private void collectBindings(
+      ClassSchema owner,
+      ClassProperty property,
+      Type type,
+      List<Object> path,
+      List<Dictionary> bindings) {
+    Type element = component(type);
+    if (element != null) {
+      path.add("component");
+      collectBindings(owner, property, unwrap(element), path, bindings);
+      path.remove(path.size() - 1);
+      return;
+    }
+    Type raw = type;
+    if (type instanceof ParameterizedType) raw = ((ParameterizedType) type).getRawType();
+    if (raw instanceof Class<?>) {
+      ClassSchema target = resolveBinding(owner, property, (Class<?>) raw, path);
+      if (target != null) bindings.add(object("path", path.toArray(), "schema", schemaId(target)));
+    }
+    if (type instanceof ParameterizedType) {
+      Type[] arguments = ((ParameterizedType) type).getActualTypeArguments();
+      for (int i = 0; i < arguments.length; i++) {
+        path.add(i);
+        collectBindings(owner, property, unwrap(arguments[i]), path, bindings);
+        path.remove(path.size() - 1);
+      }
+    }
+  }
+
+  private ClassSchema resolveBinding(
+      ClassSchema owner, ClassProperty property, Class<?> raw, List<Object> path) {
+    ClassSchema explicit = bindingResolver.resolve(owner, property, List.copyOf(path), raw);
+    if (explicit != null) {
+      if (explicit.type() != raw) {
+        throw new IllegalArgumentException(
+            "Binding for "
+                + owner.type().getName()
+                + "."
+                + property.name()
+                + " at "
+                + path
+                + " must target "
+                + raw.getName());
+      }
+      return explicit;
+    }
+    List<ClassSchema> candidates = suppliedClasses.getOrDefault(raw, List.of());
+    if (candidates.size() > 1) {
+      StringJoiner ids = new StringJoiner(", ");
+      for (ClassSchema candidate : candidates) {
+        ids.add("root " + (indexOfRoot(candidate) + 1));
+      }
+      throw new IllegalArgumentException(
+          "Ambiguous schema binding for "
+              + owner.type().getName()
+              + "."
+              + property.name()
+              + " at "
+              + path
+              + " ("
+              + raw.getName()
+              + "): "
+              + ids);
+    }
+    if (raw == owner.type()) return owner;
+    if (candidates.size() == 1) return candidates.get(0);
+    if (factory == null || raw == Object.class || !ComplexTypes.isNormalClassOrAbstract(raw)) {
+      return null;
+    }
+    var adapter = factory.getTypeAdapter(raw);
+    return adapter == null || adapter instanceof TypeInferencer ? scan(raw) : null;
+  }
+
+  private int indexOfRoot(Schema<?> schema) {
+    for (int i = 0; i < roots.size(); i++) if (roots.get(i) == schema) return i;
+    throw new IllegalStateException("Expected a root schema");
+  }
+
+  private ClassSchema scan(Class<?> type) {
+    return scannedClasses.computeIfAbsent(type, factory::getSchema);
+  }
+
+  private void addShapes(Dictionary definition, ClassSchema schema) {
+    if (schema.effectiveDiscriminators().isEmpty()) return;
+    if (factory == null) {
+      throw new IllegalStateException(
+          "A scanning ConfigFactory is required to export shapes for " + schema.type().getName());
+    }
+    List<Dictionary> mappings = new ArrayList<>();
+    factory
+        .getShapeRegistry()
+        .mappings(schema)
+        .forEach((property, targets) ->
+            targets.forEach((value, target) -> {
+              List<ClassSchema> supplied = suppliedClasses.getOrDefault(target, List.of());
+              ClassSchema targetSchema = supplied.size() == 1 ? supplied.get(0) : scan(target);
+              mappings.add(
+                  object("property", property, "value", value, "schema", schemaId(targetSchema)));
+            }));
+    definition.put("shapes", mappings.toArray(Dictionary[]::new));
+  }
+
+  private String validationId(Validation validation) {
+    return validationIds.computeIfAbsent(
+        validation,
+        check -> {
+          String id = "v" + (validationIds.size() + 1);
+          validations.put(id, object("type", typeId(check.getClass()), "message", check.message()));
+          return id;
+        });
+  }
+
+  private String typeId(Type input) {
+    Type type = unwrap(input);
+    String existing = typeIds.get(type);
+    if (existing != null) return existing;
+
+    String id = "t" + (typeIds.size() + 1);
+    typeIds.put(type, id);
+    Dictionary definition = new SchemalessDictionary();
+    types.put(id, definition);
+    definition.putAll(describeType(type));
+    return id;
+  }
+
+  private Dictionary describeType(Type type) {
+    Type element = component(type);
+    if (element != null) return object("kind", "array", "component", typeId(element));
+    if (type instanceof Class<?>) {
       Class<?> clazz = (Class<?>) type;
-      if (clazz.isArray()) return generateInteractiveType(clazz.getComponentType(), simple) + "[]";
-
-      String link = getJavadocLinkForClass(clazz);
-      String full = clazz.getName();
-      String name = simple ? clazz.getSimpleName() : full;
-
-      if (link == null) return String.format("<span tooltip=\"%s\">%s</span>", full, name);
-
-      return String.format(
-          "<a href=\"%s\" target=\"_blank\" tooltip=\"%s\">%s</a>", link, full, name);
+      if (clazz.isEnum()) return enumType(clazz);
+      return object("kind", clazz.isPrimitive() ? "primitive" : "class", "name", clazz.getName());
     }
-
-    return type.getTypeName();
+    if (type instanceof ParameterizedType) {
+      ParameterizedType parameterized = (ParameterizedType) type;
+      Dictionary result =
+          object(
+              "kind",
+              "parameterized",
+              "raw",
+              typeId(parameterized.getRawType()),
+              "arguments",
+              typeIds(parameterized.getActualTypeArguments()));
+      if (parameterized.getOwnerType() != null)
+        result.put("owner", typeId(parameterized.getOwnerType()));
+      return result;
+    }
+    if (type instanceof WildcardType) {
+      WildcardType wildcard = (WildcardType) type;
+      return object(
+          "kind",
+          "wildcard",
+          "upperBounds",
+          typeIds(wildcard.getUpperBounds()),
+          "lowerBounds",
+          typeIds(wildcard.getLowerBounds()));
+    }
+    if (type instanceof TypeVariable<?>) {
+      TypeVariable<?> variable = (TypeVariable<?>) type;
+      return object(
+          "kind",
+          "variable",
+          "name",
+          variable.getName(),
+          "declaration",
+          declaration(variable.getGenericDeclaration()),
+          "bounds",
+          typeIds(variable.getBounds()));
+    }
+    throw new IllegalArgumentException("Unsupported Java type: " + type);
   }
 
-  private String getJavadocLinkForClass(Class<?> clazz) {
-    String path = clazz.getName();
-    String module = clazz.getModule().getName();
-    for (Map.Entry<Pattern, String> jd : javaDocs.entrySet()) {
-      if (jd.getKey().matcher(path).matches()) {
-        String link = jd.getValue();
-        link += module == null ? "" : module + "/";
-        link += path.replace('.', '/').replace('$', '.');
-        link += ".html";
-        return link;
-      }
+  private Dictionary declaration(GenericDeclaration declaration) {
+    if (declaration instanceof Class<?>) {
+      return object("kind", "class", "type", typeId((Class<?>) declaration));
     }
-    return null;
+    Executable executable = (Executable) declaration;
+    Dictionary context =
+        object(
+            "kind",
+            executable instanceof Method ? "method" : "constructor",
+            "type",
+            typeId(executable.getDeclaringClass()),
+            "parameters",
+            typeIds(executable.getParameterTypes()));
+    if (executable instanceof Method) {
+      context.put("name", executable.getName());
+      context.put("returnType", typeId(((Method) executable).getReturnType()));
+    }
+    return context;
   }
 
-  @SuppressWarnings("unused") // TO BE CALLED BY THYMELEAF
-  public String describeTypeUserFriendly(Type type) {
-    if (type instanceof GenericArrayType) {
-      GenericArrayType arrayType = (GenericArrayType) type;
-      return String.format(
-          "%s<span tooltip=\"%s\">[]</span>",
-          describeTypeUserFriendly(arrayType.getGenericComponentType()), "An array");
-    } else if (type instanceof ParameterizedType) {
-      ParameterizedType paramType = (ParameterizedType) type;
-      String args =
-          Arrays.stream(paramType.getActualTypeArguments())
-              .map(this::describeTypeUserFriendly)
-              .collect(Collectors.joining(","));
-      if (paramType.getOwnerType() != null)
-        return String.format(
-            "%s.%s&lt;%s&gt;",
-            describeTypeUserFriendly(paramType.getOwnerType()),
-            describeTypeUserFriendly(paramType.getRawType()),
-            args);
-      else
-        return String.format(
-            "%s&lt;%s&gt;", describeTypeUserFriendly(paramType.getRawType()), args);
-    } else if (type instanceof TypeVariable) {
-      return ((TypeVariable<?>) type).getName();
-    } else if (type instanceof TypeResolver) {
-      return describeTypeUserFriendly(((TypeResolver) type).provideType());
-    } else if (type instanceof Class) {
-      Class<?> clazz = (Class<?>) type;
-      if (clazz.isArray()) {
-        return String.format(
-            "%s<span tooltip=\"%s\">[]</span>",
-            describeTypeUserFriendly(clazz.getComponentType()), "An array");
+  private Dictionary enumType(Class<?> type) {
+    boolean defaultAdapter =
+        factory != null && factory.getTypeAdapter(type) == EnumAdapter.INSTANCE;
+    Object[] constants = type.getEnumConstants();
+    Dictionary[] entries = new Dictionary[constants.length];
+    for (int i = 0; i < constants.length; i++) {
+      Enum<?> constant = (Enum<?>) constants[i];
+      entries[i] = object("name", constant.name());
+      if (defaultAdapter) {
+        entries[i].put(
+            "value",
+            EnumAdapter.INSTANCE.simplify(factory.createContext(), enumClass(type), constant));
       }
-
-      String name;
-      String tooltip;
-
-      if (clazz == byte.class
-          || clazz == Byte.class
-          || clazz == short.class
-          || clazz == Short.class
-          || clazz == int.class
-          || clazz == Integer.class
-          || clazz == long.class
-          || clazz == Long.class) {
-        name = "integer";
-        tooltip = "An integer number";
-      } else if (clazz == float.class
-          || clazz == Float.class
-          || clazz == double.class
-          || clazz == Double.class) {
-        name = "number";
-        tooltip = "A number";
-      } else if (clazz == boolean.class || clazz == Boolean.class) {
-        name = "boolean";
-        tooltip = "Either true or false";
-      } else if (clazz == String.class) {
-        name = "string";
-        tooltip = "A text wrapped in double quotes";
-      } else if (Dictionary.class.isAssignableFrom(clazz)) {
-        name = "section";
-        tooltip = "A configuration section";
-      } else if (clazz == Object.class) {
-        name = "any";
-        tooltip = "Any kind of value";
-      } else {
-        name = clazz.getSimpleName();
-        tooltip = clazz.getName();
-      }
-
-      return String.format("<span tooltip=\"%s\">%s</span>", tooltip, name);
     }
-
-    return type.getTypeName();
+    return object("kind", "enum", "name", type.getName(), "constants", entries);
   }
 
-  @SuppressWarnings("unused") // TO BE CALLED BY THYMELEAF
-  public Schema<?> getSchemaOfProperty(Property property) {
-    return property instanceof DictionaryProperty ? ((DictionaryProperty) property).schema() : null;
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private static Class<? extends Enum> enumClass(Class<?> type) {
+    return (Class<? extends Enum>) type;
+  }
+
+  private String[] typeIds(Type[] references) {
+    return Arrays.stream(references).map(this::typeId).toArray(String[]::new);
+  }
+
+  private static Type unwrap(Type type) {
+    return type instanceof TypeResolver ? ((TypeResolver) type).provideType() : type;
+  }
+
+  private static Type component(Type type) {
+    if (type instanceof GenericArrayType)
+      return ((GenericArrayType) type).getGenericComponentType();
+    return type instanceof Class<?> ? ((Class<?>) type).getComponentType() : null;
+  }
+
+  private static Dictionary object(Object... pairs) {
+    Dictionary object = new SchemalessDictionary();
+    for (int i = 0; i < pairs.length; i += 2) object.put((String) pairs[i], pairs[i + 1]);
+    return object;
   }
 }
