@@ -23,6 +23,8 @@ A Java library for working with configuration.
 ## Getting started
 Releases publish `config-core`, `config-json` and `config-configdoc` under `io.github.fishingnetstudios.config` to [GitHub Packages](https://github.com/fishingnetstudios/config/packages). Use Maven repository `https://maven.pkg.github.com/fishingnetstudios/config` with GitHub Packages read credentials. The [ConfigDoc CLI](docs/ConfigDocCLI.md) is available from GitHub Releases.
 
+Benchmark results are available at [fishingnetstudios.github.io/config/dev/bench](https://fishingnetstudios.github.io/config/dev/bench/).
+
 To publish, push a tag matching the Maven version, for example `v2.0.0-beta.3`. CI verifies the build, deploys the libraries and their parent POM, then creates the GitHub Release. Versions with a qualifier are marked as prereleases.
 
 Check out the [wiki](https://github.com/anhcraft/config/wiki/) for installation guide, tutorials and code examples.
