@@ -46,11 +46,20 @@ public final class ConfigFactory {
             builder.validationRegistry,
             builder.schemaCacheProvider,
             builder.encapsulationEnforced);
-    this.normalizer = builder.normalizerProvider.provide(this);
-    this.denormalizer = builder.denormalizerProvider.provide(this);
+    this.normalizer =
+        builder.normalizerProvider == null
+            ? new ConfigNormalizerImpl(this, new HashSet<>(builder.normalizerSettings))
+            : builder.normalizerProvider.provide(this);
+    this.denormalizer =
+        builder.denormalizerProvider == null
+            ? new ConfigDenormalizerImpl(this, new HashSet<>(builder.denormalizerSettings))
+            : builder.denormalizerProvider.provide(this);
     this.contextProvider = builder.contextProvider;
-    this.instanceFactory = builder.instanceFactoryProvider.provide(this);
-    this.shapeRegistry = builder.shapeRegistryProvider.provide(this);
+    this.instanceFactory = new InstanceFactoryImpl(new HashMap<>(builder.instanceAssemblers));
+    this.shapeRegistry =
+        builder.shapeRegistryProvider == null
+            ? new ShapeRegistryImpl(this)
+            : builder.shapeRegistryProvider.provide(this);
     try {
       this.adapterProvider =
           builder
@@ -155,7 +164,6 @@ public final class ConfigFactory {
     private ContextProvider contextProvider = new ContextProvider() {};
     private ServiceProvider<ConfigNormalizer> normalizerProvider;
     private ServiceProvider<ConfigDenormalizer> denormalizerProvider;
-    private ServiceProvider<InstanceFactory> instanceFactoryProvider;
     private ServiceProvider<ShapeRegistry> shapeRegistryProvider;
     private Supplier<Map<Class<?>, Schema<?>>> schemaCacheProvider =
         () ->
@@ -369,43 +377,6 @@ public final class ConfigFactory {
      * @return the config factory
      */
     @NotNull public ConfigFactory build() {
-      if (shapeRegistryProvider == null) shapeRegistryProvider = ShapeRegistryImpl::new;
-
-      if (normalizerProvider == null) {
-        final Set<SettingFlag.Normalizer> _normalizerSettings = new HashSet<>(normalizerSettings);
-        normalizerProvider =
-            new ServiceProvider<>() {
-              @Override
-              public @NotNull ConfigNormalizer provide(@NotNull ConfigFactory factory) {
-                return new ConfigNormalizerImpl(factory, _normalizerSettings);
-              }
-            };
-      }
-
-      if (denormalizerProvider == null) {
-        final Set<SettingFlag.Denormalizer> _denormalizerSettings =
-            new HashSet<>(denormalizerSettings);
-        denormalizerProvider =
-            new ServiceProvider<>() {
-              @Override
-              public @NotNull ConfigDenormalizer provide(@NotNull ConfigFactory factory) {
-                return new ConfigDenormalizerImpl(factory, _denormalizerSettings);
-              }
-            };
-      }
-
-      if (instanceFactoryProvider == null) {
-        final Map<Class<?>, InstanceAssembler> _instanceAssemblers =
-            new HashMap<>(instanceAssemblers);
-        instanceFactoryProvider =
-            new ServiceProvider<>() {
-              @Override
-              public @NotNull InstanceFactory provide(@NotNull ConfigFactory factory) {
-                return new InstanceFactoryImpl(_instanceAssemblers);
-              }
-            };
-      }
-
       return new ConfigFactory(this);
     }
   }
