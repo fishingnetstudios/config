@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797754750759,
+  "lastUpdate": 1797756426967,
   "repoUrl": "https://github.com/fishingnetstudios/config",
   "entries": {
     "Config JMH Benchmarks": [
@@ -118,6 +118,126 @@ window.BENCHMARK_DATA = {
           {
             "name": "io.github.fishingnetstudios.config.benchmark.execution.ModelConversionBenchmark.normalizeModel [size=100] ( {\"size\":\"100\"} )",
             "value": 78.03469525402743,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "anhhuynh04.work@gmail.com",
+            "name": "Anh Huynh",
+            "username": "anhcraft"
+          },
+          "committer": {
+            "email": "anhhuynh04.work@gmail.com",
+            "name": "Anh Huynh",
+            "username": "anhcraft"
+          },
+          "distinct": true,
+          "id": "3b3a4f3e6063eb3e43e1688b2d1cd5c032ecc3b7",
+          "message": "docs(readme): add installation instructions for Maven and Gradle",
+          "timestamp": "2026-12-20T15:44:15+07:00",
+          "tree_id": "fd47946f30ffcd0ec429e0747001b4575d648973",
+          "url": "https://github.com/fishingnetstudios/config/commit/3b3a4f3e6063eb3e43e1688b2d1cd5c032ecc3b7"
+        },
+        "date": 1797756426385,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.AdapterProviderBenchmark.useCacheableAdapter",
+            "value": 3819.9007420706794,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.AdapterProviderBenchmark.useIndexedAdapter",
+            "value": 3356.1323846191494,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.AdapterProviderBenchmark.useSimpleAdapter",
+            "value": 4032.932277762261,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.ConfigDocBenchmark.exportJson",
+            "value": 46.55657842078331,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonParsingBenchmark.parsingJsonToDictionaryUsingCustom",
+            "value": 7306.368228649539,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonParsingBenchmark.parsingJsonToDictionaryUsingGson",
+            "value": 3379.54714123741,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonParsingBenchmark.parsingJsonToModelUsingCustom",
+            "value": 12904.386945425755,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonParsingBenchmark.parsingJsonToModelUsingGson",
+            "value": 3907.900182973249,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonWritingBenchmark.writingJsonFromDictionaryUsingCustom",
+            "value": 8332.667866182226,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonWritingBenchmark.writingJsonFromDictionaryUsingGson",
+            "value": 4583.832555385496,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonWritingBenchmark.writingJsonFromModelUsingCustom",
+            "value": 11717.497375894334,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.JsonWritingBenchmark.writingJsonFromModelUsingGson",
+            "value": 5039.212715261961,
+            "unit": "ns/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.ModelConversionBenchmark.denormalizeDictionary [size=5] ( {\"size\":\"5\"} )",
+            "value": 5.674135222736681,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.ModelConversionBenchmark.denormalizeDictionary [size=100] ( {\"size\":\"100\"} )",
+            "value": 107.02174299326403,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.ModelConversionBenchmark.normalizeModel [size=5] ( {\"size\":\"5\"} )",
+            "value": 4.595447168178232,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 1\nthreads: 1"
+          },
+          {
+            "name": "io.github.fishingnetstudios.config.benchmark.execution.ModelConversionBenchmark.normalizeModel [size=100] ( {\"size\":\"100\"} )",
+            "value": 72.1832977271782,
             "unit": "us/op",
             "extra": "iterations: 5\nforks: 1\nthreads: 1"
           }
