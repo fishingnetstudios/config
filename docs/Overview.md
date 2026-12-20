@@ -42,6 +42,44 @@ public class Relationship {
   ```
   + The value may have different representation (text, number, etc)
 
+### Writing property descriptions
+
+Use `@Describe` to explain what changes when someone edits a property. [ConfigDoc](ConfigDoc.md#schemas-and-properties)
+preserves each string as a separate line, in order.
+
+- State the unit explicitly, such as milliseconds, ticks, or blocks. Explain any special values, such as `0` or `-1`, if they have a specific meaning.
+- Include one or two valid examples as they would appear in the configuration. Show what each value does.
+- Mention the version that introduced the property. If a later version changes how values are parsed or applied,
+  explain what changed and how to update an existing configuration to keep the same behavior.
+
+For example, suppose an application switched its retry delay from seconds to milliseconds in version 2.0.
+
+```java
+@Describe({
+    "Time to wait in milliseconds before retrying a failed connection.",
+    "Set retryDelay to 500 for half a second or 2000 for two seconds.",
+    "Added in 1.0. Before 2.0, the delay was in seconds.",
+    "When upgrading from 1.x, multiply the old value by 1000. For example, change 2 to 2000."
+})
+public int retryDelay;
+```
+
+On Java 15 or later, a text block can make a longer description easier to read:
+
+```java
+@Describe("""
+    Time to wait in milliseconds before retrying a failed connection.
+    Set retryDelay to 500 for half a second or 2000 for two seconds.
+    Added in 1.0. Before 2.0, the delay was in seconds.
+    When upgrading from 1.x, multiply the old value by 1000.
+    For example, change 2 to 2000.
+    """)
+public int retryDelay;
+```
+
+A text block is one string in the description array, with embedded newlines. The array example above
+provides a separate string for each line.
+
 ## Conversion
 - Conversion implies a one-to-one transformation
 ```

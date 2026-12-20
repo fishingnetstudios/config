@@ -218,7 +218,7 @@ public class LibraryItem {
 - `@Exclude`: exclude the field / let it no longer be a property
   - Transient fields, synthetic fields, native fields are always excluded by default
   - Prefer `@Exclude` over `transient` to avoid conflict since other serialization libraries (such as Gson, Jackson, etc.) ignore transient fields
-- `@Describe`: describe the property
+- `@Describe`: describe the property for people editing the configuration. See [Writing property descriptions](Overview.md#writing-property-descriptions).
 - `@Optional`: the optional only works for reference data types (including primitive wrappers) during denormalization
   - When `@Optional` is absent, the field value is `null` when the corresponding setting is absent from the Dictionary
   - When `@Optional` is present, keep the value as it is when the corresponding setting is absent from the Dictionary
