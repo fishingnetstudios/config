@@ -1,6 +1,16 @@
 # ConfigDoc CLI
 
-Build the standalone JAR with `mvn -pl config-configdoc-cli -am package`. Use a Java runtime that can load your application's compiled classes. Your application can depend on `config-core` alone.
+Download the standalone JAR or the Unix archive from [GitHub Releases](https://github.com/fishingnetstudios/config/releases). Both require Java on your PATH. Use a Java runtime that can load your application's compiled classes. Your application can depend on `config-core` alone.
+
+On Linux or macOS, extract the archive into its own directory and keep the launcher beside `configdoc.jar`.
+
+```sh
+mkdir -p tools
+tar -xzf configdoc-2.0.0-beta.3.tar.gz -C tools
+./tools/configdoc --config configdoc.config.json
+```
+
+On any platform, run the downloaded JAR with `java -jar config-configdoc-cli-2.0.0-beta.3.jar --version`. To build from source, run `mvn -pl config-configdoc-cli -am package` and use the JAR under `target`.
 
 ```sh
 java -jar config-configdoc-cli/target/config-configdoc-cli-2.0.0-beta.3.jar --config configdoc.config.json

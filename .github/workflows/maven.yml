@@ -3,6 +3,7 @@ name: Java CI with Maven
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths-ignore:
       - '**/*.md'
   pull_request:
@@ -16,6 +17,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,12 +32,95 @@ jobs:
           distribution: temurin
           cache: maven
 
-      - name: Verify Maven reactor
-        run: mvn -B -ntp verify
+      - name: Read Maven version and validate release tags
+        id: version
+        run: |
+          version=$(mvn -B -ntp -N help:evaluate -Dexpression=project.version -q -DforceStdout)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]] ||
+               [[ "$GITHUB_REF_NAME" != "v$version" || "$version" == *-SNAPSHOT ]]; then
+              echo "Expected a release tag matching v$version (vX.Y.Z with an optional qualifier)."
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Maven reactor and release artifacts
+        run: mvn -B -ntp -Prelease verify
+
+      - name: Package and smoke-test ConfigDoc CLI
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          jar="config-configdoc-cli-$VERSION.jar"
+          mkdir -p dist
+          cp "config-configdoc-cli/target/$jar" dist/configdoc.jar
+          install -m 755 config-configdoc-cli/configdoc dist/configdoc
+          tar -C dist -czf "dist/configdoc-$VERSION.tar.gz" configdoc configdoc.jar
+          mv dist/configdoc.jar "dist/$jar"
+          tmp=$(mktemp -d)
+          tar -xzf "dist/configdoc-$VERSION.tar.gz" -C "$tmp"
+          "$tmp/configdoc" --version | grep -F "ConfigDoc CLI $VERSION "
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag' && github.repository == 'fishingnetstudios/config'
+        with:
+          name: configdoc
+          path: |
+            dist/*.jar
+            dist/*.tar.gz
+          if-no-files-found: error
 
       - name: Upload JaCoCo reports to Codecov
+        if: github.ref_type != 'tag'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           disable_search: true
           files: config-core/target/site/jacoco/jacoco.xml,config-configdoc/target/site/jacoco/jacoco.xml,config-configdoc-cli/target/site/jacoco/jacoco.xml,config-json/target/site/jacoco/jacoco.xml
+
+  publish:
+    if: github.ref_type == 'tag' && github.repository == 'fishingnetstudios/config'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency: packages-${{ github.ref }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+          server-id: github
+      - name: Deploy parent POM and libraries to GitHub Packages
+        run: mvn -B -ntp -Prelease -pl config-core,config-json,config-configdoc -am deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: configdoc
+          path: dist
+      - name: Create GitHub Release with ConfigDoc CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes "${flags[@]}" \
+            "dist/config-configdoc-cli-$VERSION.jar" "dist/configdoc-$VERSION.tar.gz"

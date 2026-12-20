@@ -11,6 +11,10 @@
 
     <artifactId>config-configdoc-cli</artifactId>
 
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.github.fishingnetstudios.config</groupId>
