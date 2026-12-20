@@ -23,7 +23,12 @@ public class LongAdapter implements TypeAnnotator<Long> {
                 .getDenormalizer()
                 .getSettings()
                 .contains(SettingFlag.Denormalizer.STRICT_NUMBER_PARSING);
-        return strict ? Long.parseLong(str) : (long) Double.parseDouble(str);
+        try {
+          return Long.parseLong(str);
+        } catch (NumberFormatException e) {
+          if (strict) throw e;
+          return (long) Double.parseDouble(str);
+        }
       } catch (NumberFormatException e) {
         throw new InvalidValueException(
             ctx, String.format("Cannot convert '%s' to long", value), e);

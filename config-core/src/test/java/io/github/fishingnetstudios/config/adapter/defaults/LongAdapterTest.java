@@ -58,6 +58,15 @@ public class LongAdapterTest {
   }
 
   @Test
+  public void testComplexifyLargeIntegerStringExactly() {
+    assertEquals(9007199254740993L, adapter.complexify(context, " 9007199254740993 ", Long.class));
+    assertEquals(
+        Long.MAX_VALUE - 1, adapter.complexify(context, "9223372036854775806", Long.class));
+    assertEquals(
+        Long.MIN_VALUE + 1, adapter.complexify(context, "-9223372036854775807", Long.class));
+  }
+
+  @Test
   public void testComplexifyStringStrictly() {
     Context strict =
         ConfigFactory.create()

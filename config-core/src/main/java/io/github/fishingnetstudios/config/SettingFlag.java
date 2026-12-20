@@ -47,7 +47,7 @@ public class SettingFlag {
      *     <li>Without this flag: {@code adaptByte("255.001") == -1}</li>
      *     <li>With this flag: {@code adaptByte("255.001")} throws {@link InvalidValueException}</li>
      * </ul>
-     * When this flag is unset, the denormalizer parses the string as {@link Double} first, and then casts it to
+     * When this flag is unset, adapters may parse the string as {@link Double} and cast it to
      * the desired number type. When it is set, the denormalizer parses the string using the "parse" method of
      * the desired number type, e.g: {@link Integer#parseInt(String)} for the integer adapter.<br>
      * Note: the string is always trimmed before parsing.
