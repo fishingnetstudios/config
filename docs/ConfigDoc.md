@@ -71,6 +71,12 @@ A type variable's `declaration` contains its declaring class `type` ID and a `ki
 
 The exporter supplies enum values when it can confirm the built-in enum adapter is active. It omits values when custom adapter semantics are unknown.
 
+### Missing runtime types
+
+ConfigDoc uses the effective properties provided by the runtime schema scanner. Reflection can fail while enumerating fields or resolving their generic types, before the scanner can provide the affected schema. A missing type can also cause model generation to fail when ConfigDoc traverses a nested schema. The current exporter has no representation for a symbolic reference to an unavailable class.
+
+Future work is to retain the unavailable type's identity, omit its schema binding, and continue traversing other branches. This also requires a way to obtain the effective properties when reflection fails on their containing class. See the [CLI behavior for missing runtime dependencies](ConfigDocCLI.md#missing-runtime-dependencies).
+
 ### Validations and shapes
 
 Each validation definition contains a Java `type` ID and its `message`. A property's `validations` array preserves the order of its checks. The same validation instance can be referenced by multiple properties.

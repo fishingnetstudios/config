@@ -79,6 +79,18 @@ Use binary class names for explicit roots, including `Outer$Nested` for nested c
 
 Discovery defaults to `"fail"`. Set `onError` to `"skip"` to warn and skip an automatically discovered root that fails to load or scan. Explicit root failures, factory failures, unsupported request versions, broken links in retained schemas, and zero resolved roots cause a failed export.
 
+## Missing runtime dependencies
+
+Supply the JARs or class directories needed to load the selected roots and resolve their schemas in `classpath.dependencies`. For example, if `com.example.ServerConfig` declares a field of type `com.vendor.Location`, Java may load `ServerConfig` successfully and then fail when the scanner inspects its fields. A missing field type can surface as `NoClassDefFoundError`, while a missing generic type argument can surface as `TypeNotPresentException`. A missing superclass can prevent the root from loading in the first place.
+
+| Where the failure occurs | CLI behavior |
+| --- | --- |
+| Loading or scanning an explicit root | The export fails. |
+| Loading or scanning an automatically discovered root | The export fails by default. With `discovery.onError` set to `"skip"`, the CLI warns and skips the entire root. At least one root must still resolve. |
+| Resolving a nested schema during model generation | The export fails even with `discovery.onError` set to `"skip"`. |
+
+The CLI reports failed exports on stderr and exits with status `1`. Add the dependency that provides the missing class, along with any dependencies it needs for schema resolution, and rerun the export.
+
 ## Output and versions
 
 The default is compact UTF-8 JSON on stdout. Use `output.file` to write directly to a file and `output.pretty` to indent the output. A failed model export preserves an existing destination when using `output.file`. Diagnostics and application console output go to stderr. The CLI returns a nonzero status on failure.
