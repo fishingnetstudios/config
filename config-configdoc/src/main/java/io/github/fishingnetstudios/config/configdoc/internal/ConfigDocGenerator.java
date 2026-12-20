@@ -18,11 +18,13 @@ import io.github.fishingnetstudios.config.type.TypeResolver;
 import io.github.fishingnetstudios.config.validate.check.Validation;
 import java.lang.reflect.*;
 import java.util.*;
+import java.util.function.Predicate;
 
 public final class ConfigDocGenerator {
   private final ConfigFactory factory;
   private final List<Schema<?>> roots;
   private final SchemaBindingResolver bindingResolver;
+  private final Predicate<Class<?>> unresolvedTypePredicate;
   private final Map<Schema<?>, String> schemaIds = new IdentityHashMap<>();
   private final Map<Type, String> typeIds = new HashMap<>();
   private final Map<Validation, String> validationIds = new IdentityHashMap<>();
@@ -33,13 +35,20 @@ public final class ConfigDocGenerator {
   private final Dictionary validations = new SchemalessDictionary();
 
   public ConfigDocGenerator(
-      ConfigFactory factory, List<Schema<?>> roots, SchemaBindingResolver bindingResolver) {
+      ConfigFactory factory,
+      List<Schema<?>> roots,
+      SchemaBindingResolver bindingResolver,
+      Predicate<Class<?>> unresolvedTypePredicate) {
     this.factory = factory;
     this.roots = List.copyOf(roots);
     this.bindingResolver = bindingResolver;
+    this.unresolvedTypePredicate = unresolvedTypePredicate;
     for (Schema<?> root : roots) {
       if (root instanceof ClassSchema) {
         ClassSchema schema = (ClassSchema) root;
+        if (unresolvedTypePredicate.test(schema.type())) {
+          throw new IllegalArgumentException("Unresolved root type: " + schema.type().getName());
+        }
         List<ClassSchema> candidates =
             suppliedClasses.computeIfAbsent(schema.type(), ignored -> new ArrayList<>());
         if (candidates.stream().noneMatch(candidate -> candidate == schema)) candidates.add(schema);
@@ -165,6 +174,7 @@ public final class ConfigDocGenerator {
 
   private ClassSchema resolveBinding(
       ClassSchema owner, ClassProperty property, Class<?> raw, List<Object> path) {
+    if (unresolvedTypePredicate.test(raw)) return null;
     ClassSchema explicit = bindingResolver.resolve(owner, property, List.copyOf(path), raw);
     if (explicit != null) {
       if (explicit.type() != raw) {
@@ -228,6 +238,10 @@ public final class ConfigDocGenerator {
         .mappings(schema)
         .forEach((property, targets) ->
             targets.forEach((value, target) -> {
+              if (unresolvedTypePredicate.test(target)) {
+                typeId(target);
+                return;
+              }
               List<ClassSchema> supplied = suppliedClasses.getOrDefault(target, List.of());
               ClassSchema targetSchema = supplied.size() == 1 ? supplied.get(0) : scan(target);
               mappings.add(
@@ -264,6 +278,9 @@ public final class ConfigDocGenerator {
     if (element != null) return object("kind", "array", "component", typeId(element));
     if (type instanceof Class<?>) {
       Class<?> clazz = (Class<?>) type;
+      if (unresolvedTypePredicate.test(clazz)) {
+        return object("kind", "class", "name", clazz.getName(), "unresolved", true);
+      }
       if (clazz.isEnum()) return enumType(clazz);
       return object("kind", clazz.isPrimitive() ? "primitive" : "class", "name", clazz.getName());
     }

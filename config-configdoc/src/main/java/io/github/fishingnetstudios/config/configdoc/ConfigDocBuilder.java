@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Builds a ConfigDoc JSON document from scanned configuration schemas.
@@ -27,6 +28,7 @@ import java.util.Objects;
 public class ConfigDocBuilder {
   private final List<Schema<?>> roots = new ArrayList<>();
   private final ConfigFactory factory;
+  private Predicate<Class<?>> unresolvedTypePredicate = type -> false;
   private SchemaBindingResolver bindingResolver = (owner, property, path, type) -> null;
 
   /**
@@ -111,6 +113,18 @@ public class ConfigDocBuilder {
   }
 
   /**
+   * Identifies placeholder classes supplied by the caller's class loader. ConfigDoc records
+   * their binary names and omits schema traversal at those types.
+   *
+   * @param predicate a stable test for placeholder class identities during an export
+   * @return this builder
+   */
+  public ConfigDocBuilder withUnresolvedTypePredicate(Predicate<Class<?>> predicate) {
+    unresolvedTypePredicate = Objects.requireNonNull(predicate);
+    return this;
+  }
+
+  /**
    * Adds a schema to the document's roots.
    *
    * @param schema the scanned class or dictionary schema
@@ -129,7 +143,8 @@ public class ConfigDocBuilder {
    * @throws IOException if the destination cannot be written
    */
   public ConfigDocBuilder generate(File output) throws IOException {
-    var model = new ConfigDocGenerator(factory, roots, bindingResolver).build();
+    var model =
+        new ConfigDocGenerator(factory, roots, bindingResolver, unresolvedTypePredicate).build();
     Path path = output.toPath().toAbsolutePath();
     Files.createDirectories(path.getParent());
     Path temporary = Files.createTempFile(path.getParent(), ".configdoc-", ".json");
@@ -170,7 +185,10 @@ public class ConfigDocBuilder {
    * @throws IOException if writing fails
    */
   public ConfigDocBuilder generate(Writer output, boolean pretty) throws IOException {
-    writeModel(output, new ConfigDocGenerator(factory, roots, bindingResolver).build(), pretty);
+    writeModel(
+        output,
+        new ConfigDocGenerator(factory, roots, bindingResolver, unresolvedTypePredicate).build(),
+        pretty);
     return this;
   }
 

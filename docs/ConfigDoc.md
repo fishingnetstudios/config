@@ -73,9 +73,9 @@ The exporter supplies enum values when it can confirm the built-in enum adapter 
 
 ### Missing runtime types
 
-ConfigDoc uses the effective properties provided by the runtime schema scanner. Reflection can fail while enumerating fields or resolving their generic types, before the scanner can provide the affected schema. A missing type can also cause model generation to fail when ConfigDoc traverses a nested schema. The current exporter has no representation for a symbolic reference to an unavailable class.
+When a caller supplies placeholder classes through its own class loader, it can pass `withUnresolvedTypePredicate(Predicate<Class<?>>)` to identify those classes by identity. The predicate defaults to treating every class as resolved. Recovery must happen before the factory scans a class whose fields use the missing type. The CLI can provide those placeholders through its [missing dependency option](ConfigDocCLI.md#missing-runtime-dependencies).
 
-Future work is to retain the unavailable type's identity, omit its schema binding, and continue traversing other branches. This also requires a way to obtain the effective properties when reflection fails on their containing class. See the [CLI behavior for missing runtime dependencies](ConfigDocCLI.md#missing-runtime-dependencies).
+An unavailable class is stored as a `class` entry with its binary name and `"unresolved": true`. For example, a property of type `Map<Location, Warehouse>` still references both argument types when `Location` is unavailable. The unresolved position has no schema binding, and the available `Warehouse` position can still link to its schema. Contextual binding callbacks are bypassed for unresolved classes. Unresolved classes cannot be roots, and shape mappings targeting them are omitted.
 
 ### Validations and shapes
 

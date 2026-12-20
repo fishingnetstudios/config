@@ -13,7 +13,6 @@ import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
 import java.lang.reflect.Modifier;
-import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -32,7 +31,7 @@ public final class ConfigDocCli {
     System.exit(run(args, System.out, System.err));
   }
 
-  private static int run(String[] args, PrintStream output, PrintStream diagnostics) {
+  static int run(String[] args, PrintStream output, PrintStream diagnostics) {
     try {
       if (args.length == 1 && args[0].equals("--help")) {
         output.println("Usage: java -jar configdoc-cli.jar --config <file|->");
@@ -60,7 +59,7 @@ public final class ConfigDocCli {
         request = CliRequest.read(reader);
       }
       ApplicationClasspath classpath = new ApplicationClasspath(request, base);
-      try (URLClassLoader loader = classpath.open(releaseVersion(), diagnostics)) {
+      try (RelocatedCoreLoader loader = classpath.open(releaseVersion(), diagnostics)) {
         Thread thread = Thread.currentThread();
         ClassLoader previousLoader = thread.getContextClassLoader();
         try {
@@ -83,12 +82,13 @@ public final class ConfigDocCli {
       CliRequest request,
       Path base,
       ApplicationClasspath classpath,
-      ClassLoader loader,
+      RelocatedCoreLoader loader,
       PrintStream output,
       PrintStream diagnostics)
       throws Exception {
     ConfigFactory factory = resolveFactory(request.factory, loader);
-    ConfigDocBuilder builder = new ConfigDocBuilder(factory);
+    ConfigDocBuilder builder =
+        new ConfigDocBuilder(factory).withUnresolvedTypePredicate(loader::isUnresolved);
     Set<String> explicit = new LinkedHashSet<>(request.roots);
     for (String name : explicit) addRoot(builder, factory, load(name, loader), name);
 
@@ -128,8 +128,14 @@ public final class ConfigDocCli {
     }
   }
 
-  private static Class<?> load(String name, ClassLoader loader) throws ClassNotFoundException {
-    return Class.forName(name, false, loader);
+  private static Class<?> load(String name, RelocatedCoreLoader loader)
+      throws ClassNotFoundException {
+    Class<?> type = Class.forName(name, false, loader);
+    if (loader instanceof RelocatedCoreLoader
+        && ((RelocatedCoreLoader) loader).isUnresolved(type)) {
+      throw new ClassNotFoundException(name);
+    }
+    return type;
   }
 
   private static boolean eligible(Class<?> type) {
@@ -149,7 +155,8 @@ public final class ConfigDocCli {
     }
   }
 
-  private static ConfigFactory resolveFactory(CliRequest.Factory location, ClassLoader loader) {
+  private static ConfigFactory resolveFactory(
+      CliRequest.Factory location, RelocatedCoreLoader loader) {
     if (location == null) return ConfigFactory.create().build();
     try {
       Class<?> owner = load(location.owner, loader);

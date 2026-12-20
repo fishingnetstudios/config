@@ -15,6 +15,7 @@ final class CliRequest {
   static final String VERSION = "1.0";
   static final String STANDARD_PACKAGE = "io.github.fishingnetstudios.config";
   final String corePackage;
+  final boolean allowMissingTypes;
   final List<Object> inputs;
   final List<Object> dependencies;
   final List<String> roots;
@@ -43,9 +44,10 @@ final class CliRequest {
   private CliRequest(Dictionary request) {
     keys(request, "config", "configVersion", "classpath", "discovery", "factory", "output");
     Dictionary classpath = section(request, "classpath");
-    keys(classpath, "classpath", "inputs", "dependencies", "corePackage");
+    keys(classpath, "classpath", "inputs", "dependencies", "corePackage", "allowMissingTypes");
     corePackage = text(classpath, "corePackage", "classpath.corePackage", STANDARD_PACKAGE);
     validatePackage(corePackage);
+    allowMissingTypes = flag(classpath, "allowMissingTypes", "classpath.allowMissingTypes", false);
     inputs = entries(classpath, "inputs");
     dependencies = entries(classpath, "dependencies");
 

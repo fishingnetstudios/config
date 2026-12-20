@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.net.URI;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -28,6 +27,7 @@ final class ApplicationClasspath {
   private static final String CORE_CLASS =
       CliRequest.STANDARD_PACKAGE.replace('.', '/') + "/ConfigFactory.class";
   private final String corePackage;
+  private final boolean allowMissingTypes;
   private final String factoryClass;
   private static final String CORE_METADATA =
       "META-INF/maven/io.github.fishingnetstudios.config/config-core/pom.properties";
@@ -36,22 +36,21 @@ final class ApplicationClasspath {
 
   ApplicationClasspath(CliRequest request, Path base) throws IOException {
     corePackage = request.corePackage;
+    allowMissingTypes = request.allowMissingTypes;
     factoryClass = corePackage.replace('.', '/') + "/ConfigFactory.class";
     inputs = expand(request.inputs, base);
     entries = new LinkedHashSet<>(inputs);
     entries.addAll(expand(request.dependencies, base));
   }
 
-  URLClassLoader open(String version, PrintStream diagnostics) throws IOException {
+  RelocatedCoreLoader open(String version, PrintStream diagnostics) throws IOException {
     Set<Path> checked = new LinkedHashSet<>();
     for (Path path : entries) checkCore(path, version, diagnostics, checked);
     List<URL> urls = new ArrayList<>();
     for (Path path : entries) urls.add(path.toUri().toURL());
     URL[] classpath = urls.toArray(URL[]::new);
     ClassLoader parent = ConfigDocCli.class.getClassLoader();
-    if (corePackage.equals(CliRequest.STANDARD_PACKAGE))
-      return new URLClassLoader(classpath, parent);
-    return new RelocatedCoreLoader(classpath, parent, corePackage);
+    return new RelocatedCoreLoader(classpath, parent, corePackage, allowMissingTypes, diagnostics);
   }
 
   Set<String> discover(List<CliRequest.PackageFilter> filters) throws IOException {

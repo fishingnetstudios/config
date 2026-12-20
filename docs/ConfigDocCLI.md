@@ -81,15 +81,19 @@ Discovery defaults to `"fail"`. Set `onError` to `"skip"` to warn and skip an au
 
 ## Missing runtime dependencies
 
-Supply the JARs or class directories needed to load the selected roots and resolve their schemas in `classpath.dependencies`. For example, if `com.example.ServerConfig` declares a field of type `com.vendor.Location`, Java may load `ServerConfig` successfully and then fail when the scanner inspects its fields. A missing field type can surface as `NoClassDefFoundError`, while a missing generic type argument can surface as `TypeNotPresentException`. A missing superclass can prevent the root from loading in the first place.
+Supply the JARs or class directories needed to load the selected roots and resolve their schemas in `classpath.dependencies`. A missing field type can surface as `NoClassDefFoundError`, while a missing generic argument can surface as `TypeNotPresentException`. A missing superclass can prevent the root from loading.
 
-| Where the failure occurs | CLI behavior |
+Set `"classpath": {"allowMissingTypes": true}` to enable recovery for missing class references found in field descriptors and generic field signatures. For example, if `ServerConfig` declares `Map<Location, Warehouse>` and `Location` is absent, the CLI warns on stderr, preserves the map and the unresolved binary name, and continues scanning the available `Warehouse` branch. It supplies temporary placeholder classes to reflection using the ASM library bundled in the CLI.
+
+Recovery is off by default. With recovery enabled, supply real dependencies for missing superclasses, interfaces used in the class hierarchy, annotations, and types needed by running factory or processor code. A placeholder represents a field type's name and observed generic arity. It carries no methods, application behavior, enum constants, or inheritance metadata from the missing dependency. A configuration that relies on those details can still fail to scan or export.
+
+| Where an unrecovered failure occurs | CLI behavior |
 | --- | --- |
 | Loading or scanning an explicit root | The export fails. |
 | Loading or scanning an automatically discovered root | The export fails by default. With `discovery.onError` set to `"skip"`, the CLI warns and skips the entire root. At least one root must still resolve. |
 | Resolving a nested schema during model generation | The export fails even with `discovery.onError` set to `"skip"`. |
 
-The CLI reports failed exports on stderr and exits with status `1`. Add the dependency that provides the missing class, along with any dependencies it needs for schema resolution, and rerun the export.
+The CLI reports failed exports on stderr and exits with status `1`. See the [unresolved type representation](ConfigDoc.md#missing-runtime-types).
 
 ## Output and versions
 
