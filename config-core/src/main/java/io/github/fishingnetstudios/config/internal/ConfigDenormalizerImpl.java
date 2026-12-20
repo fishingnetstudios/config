@@ -97,7 +97,11 @@ public class ConfigDenormalizerImpl implements ConfigDenormalizer {
   @SuppressWarnings("rawtypes")
   private <T> Object _denormalize(Context ctx, @Nullable T simple, @NotNull Type targetType) {
     if (simple == null) return null;
-    if (targetType == Object.class) return simple;
+    if (targetType == Object.class) {
+      return settings.contains(SettingFlag.Denormalizer.DEEP_CLONE)
+          ? SimpleTypes.deepClone(simple)
+          : simple;
+    }
     if (ComplexTypes.isArray(targetType)) return _denormalizeToArray(ctx, targetType, simple);
     Class<?> erasureType = erasureType(ctx, targetType);
     TypeAdapter adapter = configFactory.getTypeAdapter(erasureType);

@@ -33,6 +33,26 @@ public class ConfigDenormalizerTest {
   }
 
   @Test
+  public void testDenormalizeObjectWithDeepClone() {
+    ConfigDenormalizer defaultDenormalizer = ConfigFactory.create().build().getDenormalizer();
+    ConfigDenormalizer cloningDenormalizer =
+        ConfigFactory.create()
+            .enableDenormalizerSetting(SettingFlag.Denormalizer.DEEP_CLONE)
+            .build()
+            .getDenormalizer();
+    int[] values = {1, 2};
+    Dictionary input = new SchemalessDictionary();
+    input.put("values", values);
+
+    assertSame(input, defaultDenormalizer.denormalize(input, Object.class));
+    Dictionary result = (Dictionary) cloningDenormalizer.denormalize(input, Object.class);
+    assertNotSame(input, result);
+    int[] clonedValues = (int[]) result.get("values");
+    assertNotSame(values, clonedValues);
+    assertArrayEquals(values, clonedValues);
+  }
+
+  @Test
   public void testDenormalizeArray() {
     ConfigDenormalizer denormalizer = ConfigFactory.create().build().getDenormalizer();
     assertArrayEquals(
