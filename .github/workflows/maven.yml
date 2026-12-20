@@ -114,13 +114,18 @@ jobs:
         with:
           name: configdoc
           path: dist
-      - name: Create GitHub Release with ConfigDoc CLI
+      - name: Publish ConfigDoc CLI to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
+          assets=("dist/config-configdoc-cli-$VERSION.jar" "dist/configdoc-$VERSION.tar.gz")
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+            exit 0
+          fi
+
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes "${flags[@]}" \
-            "dist/config-configdoc-cli-$VERSION.jar" "dist/configdoc-$VERSION.tar.gz"
+            --verify-tag --generate-notes "${flags[@]}" "${assets[@]}"
