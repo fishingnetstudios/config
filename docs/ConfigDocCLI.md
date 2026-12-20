@@ -6,14 +6,14 @@ On Linux or macOS, extract the archive into its own directory and keep the launc
 
 ```sh
 mkdir -p tools
-tar -xzf configdoc-2.0.0-beta.3.tar.gz -C tools
+tar -xzf configdoc-2.0.1.tar.gz -C tools
 ./tools/configdoc --config configdoc.config.json
 ```
 
-On any platform, run the downloaded JAR with `java -jar config-configdoc-cli-2.0.0-beta.3.jar --version`. To build from source, run `mvn -pl config-configdoc-cli -am package` and use the JAR under `target`.
+On any platform, run the downloaded JAR with `java -jar config-configdoc-cli-2.0.1.jar --version`. To build from source, run `mvn -pl config-configdoc-cli -am package` and use the JAR under `target`.
 
 ```sh
-java -jar config-configdoc-cli/target/config-configdoc-cli-2.0.0-beta.3.jar --config configdoc.config.json
+java -jar config-configdoc-cli/target/config-configdoc-cli-2.0.1.jar --config configdoc.config.json
 ```
 
 Use `--config -` to read a UTF-8 request from stdin. The CLI also supports `--help` and `--version`.
@@ -73,7 +73,7 @@ This mapping covers Java type references, including annotations and method signa
 
 ### How the core version check works
 
-The CLI bundles the same `config-core` release as its Maven project version. Run `java -jar config-configdoc-cli-2.0.0-beta.3.jar --version` to see that release. Before resolving the application factory, the CLI checks JARs and class directories from both classpath lists, including local JAR manifest classpath entries.
+The CLI bundles the same `config-core` release as its Maven project version. Run `java -jar config-configdoc-cli-2.0.1.jar --version` to see that release. Before resolving the application factory, the CLI checks JARs and class directories from both classpath lists, including local JAR manifest classpath entries.
 
 1. Look for `ConfigFactory.class` under the standard package or the configured relocation package.
 2. In each matching artifact, read `version` from `META-INF/maven/io.github.fishingnetstudios.config/config-core/pom.properties`. These are the original Maven coordinates even after package relocation.

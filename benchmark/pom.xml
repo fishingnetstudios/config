@@ -11,7 +11,7 @@
     <properties>
         <maven.compiler.release>11</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <config.version>2.0.0-beta.3</config.version>
+        <config.version>2.0.1</config.version>
         <jmh.version>1.37</jmh.version>
     </properties>
 

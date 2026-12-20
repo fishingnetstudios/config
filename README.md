@@ -38,13 +38,13 @@ Add GitHub Packages as a repository in `pom.xml`:
 </repositories>
 ```
 
-Then add the library you need. Replace `2.0.0-beta.3` with the release version you want.
+Then add the library you need. Replace `2.0.1` with the release version you want.
 
 ```xml
 <dependency>
     <groupId>io.github.fishingnetstudios.config</groupId>
     <artifactId>config-core</artifactId>
-    <version>2.0.0-beta.3</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -79,15 +79,15 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.fishingnetstudios.config:config-core:2.0.0-beta.3"
-    // implementation "io.github.fishingnetstudios.config:config-json:2.0.0-beta.3"
-    // implementation "io.github.fishingnetstudios.config:config-configdoc:2.0.0-beta.3"
+    implementation "io.github.fishingnetstudios.config:config-core:2.0.1"
+    // implementation "io.github.fishingnetstudios.config:config-json:2.0.1"
+    // implementation "io.github.fishingnetstudios.config:config-configdoc:2.0.1"
 }
 ```
 
 For local Gradle builds, put `gpr.user=YOUR_GITHUB_USERNAME` and `gpr.key=YOUR_GITHUB_TOKEN` in `~/.gradle/gradle.properties`. Keep the token out of source control.
 
-To publish, push a tag matching the Maven version, for example `v2.0.0-beta.3`. CI verifies the build, deploys the libraries and their parent POM, then creates the GitHub Release. Versions with a qualifier are marked as prereleases.
+To publish, push a tag matching the Maven version, for example `v2.0.1`. CI verifies the build, deploys the libraries and their parent POM, then creates the GitHub Release. Versions with a qualifier are marked as prereleases.
 
 Check out the [wiki](https://github.com/anhcraft/config/wiki/) for installation guide, tutorials and code examples.
 
