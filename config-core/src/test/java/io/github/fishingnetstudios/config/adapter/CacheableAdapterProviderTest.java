@@ -60,6 +60,19 @@ public class CacheableAdapterProviderTest {
   }
 
   @Test
+  public void testLookupOrderDoesNotAffectAdapterResolution() {
+    LinkedHashMap<Class<?>, TypeAdapter<?>> typeAdapters = new LinkedHashMap<>();
+    TypeAdapter<?> adapter = new TypeAdapter1();
+    typeAdapters.put(Inf2.class, adapter);
+
+    assertSame(adapter, new CacheableAdapterProvider(typeAdapters).getTypeAdapter(DummyF.class));
+
+    AdapterProvider provider = new CacheableAdapterProvider(typeAdapters);
+    assertNull(provider.getTypeAdapter(Inf1.class));
+    assertSame(adapter, provider.getTypeAdapter(DummyF.class));
+  }
+
+  @Test
   public void testSynchronized() throws InterruptedException {
     LinkedHashMap<Class<?>, TypeAdapter<?>> typeAdapters = new LinkedHashMap<>();
     typeAdapters.put(DummyB.class, new TypeAdapter1());

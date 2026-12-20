@@ -8,21 +8,21 @@ import org.jetbrains.annotations.Nullable;
  * A cacheable adapter provider can cache previous type adapter lookup.
  */
 public class CacheableAdapterProvider extends IndexedAdapterProvider {
+  private final ClassValue<TypeAdapter<?>> resolvedAdapters =
+      new ClassValue<>() {
+        @Override
+        protected TypeAdapter<?> computeValue(Class<?> type) {
+          return CacheableAdapterProvider.super.getTypeAdapter(type);
+        }
+      };
+
   public CacheableAdapterProvider(@NotNull LinkedHashMap<Class<?>, TypeAdapter<?>> typeAdapters) {
-    super(new LinkedHashMap<>(typeAdapters)); // make the map modifiable
+    super(typeAdapters);
   }
 
   @SuppressWarnings("unchecked")
   @Override
   public @Nullable <T> TypeAdapter<T> getTypeAdapter(@NotNull Class<T> type) {
-    TypeAdapter<?> adapter = typeAdapters.get(type);
-    if (adapter != null) {
-      return (TypeAdapter<T>) adapter;
-    }
-    synchronized (typeAdapters) {
-      adapter = super.getTypeAdapter(type);
-      typeAdapters.put(type, adapter);
-      return (TypeAdapter<T>) adapter;
-    }
+    return (TypeAdapter<T>) resolvedAdapters.get(type);
   }
 }
