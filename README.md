@@ -4,15 +4,9 @@
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/fishingnetstudios/config/maven.yml)
 [![](https://jitpack.io/v/fishingnetstudios/config.svg)](https://jitpack.io/#fishingnetstudios/config)<br>
 
-A Java library for working with configuration.
-
-> The library is currently **rewritten**. To view the latest stable code: see ver/1.2
+A Java library for working with configuration, mainly served for the Minecraft ecosystem.
 
 ![logo](./assets/logo.svg)
-
-## Branches
-- `main`: latest version (W.I.P, Java 11+)
-- `ver/1.2`: 1.2.x versions (legacy, Java 8+)
 
 ## Features
 - Lightweight and simple
@@ -90,7 +84,17 @@ For local Gradle builds, put `gpr.user=YOUR_GITHUB_USERNAME` and `gpr.key=YOUR_G
 
 To publish, push a tag matching the Maven version, for example `v2.0.1`. CI verifies the build, deploys the libraries and their parent POM, then creates the GitHub Release. Versions with a qualifier are marked as prereleases.
 
-Check out the [wiki](https://github.com/anhcraft/config/wiki/) for installation guide, tutorials and code examples.
+Check out the [wiki](https://github.com/fishingnetstudios/config/wiki/) for installation guide, tutorials and code examples.
+
+## Sponsoring
+
+| Join Us  | Join Us  |
+|---|---|
+| [![Alt text](./assets/discord-banner.png)](https://discord.gg/HRAEKapRwx)  | [![Alt text](./assets/b2l-banner.png)](https://buildtolaunch.org/join/6e18cb334baa1a40?k=referral)  |
+
+[![Alt text](./assets/freaksmc-banner.png)](https://freaksmc.com/?ref=BANHMI)
 
 ## Contribution
 See [CONTRIBUTING.md](CONTRIBUTING.md)
+
+![](./assets/studio-banner.png)
