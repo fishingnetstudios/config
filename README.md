@@ -1,9 +1,5 @@
 # config
 
-![GitHub Release](https://img.shields.io/github/v/release/fishingnetstudios/config)
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/fishingnetstudios/config/maven.yml)
-[![](https://jitpack.io/v/fishingnetstudios/config.svg)](https://jitpack.io/#fishingnetstudios/config)<br>
-
 A Java library for working with configuration, mainly served for the Minecraft ecosystem.
 
 ![logo](./assets/logo.svg)
@@ -95,6 +91,6 @@ Check out the [wiki](https://github.com/fishingnetstudios/config/wiki/) for inst
 [![Alt text](./assets/freaksmc-banner.png)](https://freaksmc.com/?ref=BANHMI)
 
 ## Contribution
-See [CONTRIBUTING.md](CONTRIBUTING.md)
+This project is licensed under the [MIT License](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ![](./assets/studio-banner.png)
