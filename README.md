@@ -89,6 +89,7 @@ Check out the [wiki](https://github.com/fishingnetstudios/config/wiki/) for inst
 | [![Alt text](./assets/discord-banner.png)](https://discord.gg/HRAEKapRwx)  | [![Alt text](./assets/b2l-banner.png)](https://buildtolaunch.org/join/6e18cb334baa1a40?k=referral)  |
 
 [![Alt text](./assets/freaksmc-banner.png)](https://freaksmc.com/?ref=BANHMI)
+_(I earn a commission if you buy through this link)_
 
 ## Contribution
 This project is licensed under the [MIT License](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
